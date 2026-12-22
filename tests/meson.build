@@ -1,0 +1,26 @@
+fit_test = executable(
+    'fit-test',
+    models_sources,
+    'FitTest.vala',
+    dependencies: deps,
+)
+test('fit', fit_test, env: {'CATALOG': meson.project_source_root() / 'data' / 'catalog.json'})
+
+dbus_run_session = find_program('dbus-run-session', required: false)
+if dbus_run_session.found()
+    test(
+        'install',
+        dbus_run_session,
+        args: ['--', find_program('bash'), files('install-test.sh'), daemon, meson.current_source_dir()],
+        timeout: 60,
+    )
+endif
+
+if dbus_run_session.found()
+    test(
+        'run',
+        dbus_run_session,
+        args: ['--', find_program('bash'), files('run-test.sh'), daemon, meson.current_source_dir()],
+        timeout: 90,
+    )
+endif

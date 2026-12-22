@@ -1,0 +1,28 @@
+config = configure_file(
+    input: 'Config.vala.in',
+    output: 'Config.vala',
+    configuration: {'DATADIR': datadir},
+)
+
+models_sources = files(
+    'Hardware.vala',
+    'Catalog.vala',
+    'Fit.vala',
+    'Store.vala',
+    'Api.vala',
+    'Installer.vala',
+    'Service.vala',
+    'Runner.vala',
+    'Proxy.vala',
+    'Server.vala',
+)
+
+daemon = executable(
+    'oculus-modelsd',
+    models_sources,
+    'Main.vala',
+    config,
+    dependencies: deps,
+    install: true,
+    install_dir: libexecdir
+)

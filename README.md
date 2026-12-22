@@ -1,0 +1,57 @@
+# oculus-models
+
+The local model service for Oculus Desktop (see ADR 0039 in the docs). `oculus-modelsd` is a per-user daemon, written
+in Vala, that listens on `$XDG_RUNTIME_DIR/oculus-models/api.sock` (mode 0600) and serves HTTP over that socket. A
+Flatpak reaches it only with `--filesystem=xdg-run/oculus-models`.
+
+## What works now
+- Hardware probe: RAM, NVIDIA and AMD GPU memory, Intel NPU (`/dev/accel`), and power source (sysfs; override with
+  `OCULUS_MODELS_POWER=ac|battery`).
+- Catalog (`data/catalog.json`) and the **fit check**: NPU, then GPU, then GPU with offload to system memory, then CPU,
+  with the GPU skipped on battery, and a smaller suggestion when a model does not fit. The catalog numbers are
+  placeholders marked `"verified": false` until each model card and licence is checked.
+- Routes: `GET /v1/models` and `GET /api/tags` (installed models), `GET /oculus/v1/hardware`,
+  `GET /oculus/v1/catalog` (with this PC's fit). Chat and generation routes answer 501.
+
+- **Install and remove** from the mirror with `skopeo copy` into `~/.local/share/oculus-models/models/<id>/` (the OCI
+  layout under `oci/`, plus `installed.json`). The reference is built from the catalog id as
+  `docker://ghcr.io/oculus-desktop/models/<id>:stable`; callers cannot supply one. Only models marked
+  `"redistributable": "yes"` install, and a model that does not fit this PC is refused. A failed download leaves nothing behind.
+- **D-Bus** `com.oculusdesktop.Models1` on the session bus (`/com/oculusdesktop/Models1`): `GetHardware`, `GetCatalog`,
+  `ListInstalled`, `Install(id)`, `Remove(id)` and the `InstallState(id, state, message)` signal.
+
+- **Running models** with Fedora's `llama-cpp`: `POST /v1/chat/completions` and `/v1/completions` start `llama-server`
+  on a private Unix socket (`<runtime>/oculus-models/run/llama.sock`) with the weights layer of the installed model,
+  forward the request and pass streamed answers through. One model runs at a time: a request for another model waits
+  for running requests and swaps it. The GPU layers follow the fit check (GPU: all, offload: `auto`, CPU: none). After
+  30 idle seconds (`OCULUS_MODELS_IDLE_SECONDS`) the server is stopped, and it is stopped on exit. The request must
+  name an installed model, or be the only one installed. `OCULUS_MODELS_LLAMA_SERVER` and `OCULUS_MODELS_CONTEXT`
+  (default 8192) override the binary and context size.
+
+## Not built yet
+The mirror itself (nothing is published to ghcr yet, and no catalog entry is marked redistributable), signature
+checks on pulled artifacts, download progress, the NPU through OpenVINO GenAI (an NPU placement falls back to the GPU or
+CPU in llama.cpp for now), embeddings, Ollama-style chat routes, image and music runners, Settings > AI and the panel
+indicator. Runs are tested with a stand-in `llama-server`; the real one has only been checked to start with these
+flags and to fail cleanly on bad weights, not to answer with a real model.
+
+## GPU (NVIDIA) findings
+Fedora's `llama-cpp` is built without dynamic backends (CPU and ROCm only), so its `llama-server` never loads a CUDA
+module, and a separately built `libggml-cuda.so` also clashes with the ROCm backend's symbols. A full build of the same
+release (b9840) with `-DGGML_BACKEND_DL=ON -DGGML_CUDA=ON -DGGML_CPU_ALL_VARIANTS=ON` and `-Wl,-Bsymbolic` works:
+`llama-server --list-devices` shows the RTX 5060 Ti, and with `oculus-modelsd` the server held 658 MiB of GPU memory
+while answering a real Qwen2.5 0.5B request. It was built in the `oculus-dev` toolbox with our own CUDA 13.5 RPMs
+(`.build/pk-cuda-out`), for sm_120 only. The image needs this as our own `llama-cpp` rebuild (a REBUILD of Fedora's spec,
+all CUDA archs, with a CUDA subpackage); that spec is not written yet.
+
+## Image note
+Fedora's `llama-cpp` and `whisper-cpp` both ship `libggml*.so`, so they cannot be installed together (found in the
+`oculus-dev` toolbox). The image uses whisper.cpp only if something still needs it; Marquee no longer does (ADR 0037).
+
+## Build and test
+```sh
+meson setup build && ninja -C build && meson test -C build
+build/src/oculus-modelsd --catalog data/catalog.json --print-catalog
+```
+Needs `libsoup-3.0` and `json-glib-1.0` (the `oculus-dev` toolbox has them). The install and run tests also need `skopeo`, `gdbus`,
+`curl` and `dbus-run-session`, and is skipped without them.

@@ -1,0 +1,89 @@
+namespace OculusModels {
+
+// Forwards chat and completion requests to the running model server, passing streamed answers through as they arrive.
+public class Proxy : Object {
+    public Runner runner { get; construct; }
+
+    public Proxy (Runner runner) {
+        Object (runner: runner);
+    }
+
+    public static bool handles (string method, string path) {
+        return method == "POST" && (path == "/v1/chat/completions" || path == "/v1/completions");
+    }
+
+    public async void forward (Soup.ServerMessage msg, string path) {
+        var request_body = msg.get_request_body ();
+        var bytes = request_body.flatten ();
+
+        string? requested = null;
+        try {
+            var parser = new Json.Parser ();
+            parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
+            var o = parser.get_root ().get_object ();
+            if (o.has_member ("model")) requested = o.get_string_member ("model");
+        } catch (Error e) {
+            fail (msg, 400, "The request body is not valid JSON.", "invalid_request_error");
+            return;
+        }
+
+        var id = runner.resolve (requested);
+        if (id == null) {
+            fail (msg, 404, "Name an installed model in \"model\".", "model_not_found");
+            return;
+        }
+
+        Soup.Session session;
+        try {
+            session = yield runner.acquire (id);
+        } catch (RunError.NOT_INSTALLED e) {
+            fail (msg, 404, e.message, "model_not_found");
+            return;
+        } catch (Error e) {
+            fail (msg, 503, e.message, "model_unavailable");
+            return;
+        }
+
+        try {
+            var out_msg = new Soup.Message ("POST", "http://localhost" + path);
+            out_msg.set_request_body_from_bytes ("application/json", bytes);
+            var input = yield session.send_async (out_msg, Priority.DEFAULT, null);
+
+            msg.set_status (out_msg.status_code, null);
+            var ct = out_msg.get_response_headers ().get_content_type (null);
+            msg.get_response_headers ().set_content_type (ct ?? "application/json", null);
+            msg.get_response_headers ().set_encoding (Soup.Encoding.CHUNKED);
+
+            var buf = new uint8[8192];
+            while (true) {
+                var n = yield input.read_async (buf, Priority.DEFAULT, null);
+                if (n <= 0) break;
+                msg.get_response_body ().append (Soup.MemoryUse.COPY, buf[0:n]);
+                msg.unpause ();
+            }
+            msg.get_response_body ().complete ();
+            msg.unpause ();
+        } catch (Error e) {
+            warning ("Request to the model server failed: %s", e.message);
+            msg.get_response_body ().complete ();
+            msg.unpause ();
+        } finally {
+            runner.release ();
+        }
+    }
+
+    void fail (Soup.ServerMessage msg, uint status, string message, string type) {
+        var b = new Json.Builder ();
+        b.begin_object ().set_member_name ("error").begin_object ();
+        b.set_member_name ("message").add_string_value (message);
+        b.set_member_name ("type").add_string_value (type);
+        b.end_object ().end_object ();
+        var gen = new Json.Generator ();
+        gen.root = b.get_root ();
+        msg.set_status (status, null);
+        msg.set_response ("application/json", Soup.MemoryUse.COPY, gen.to_data (null).data);
+        msg.unpause ();
+    }
+}
+
+}

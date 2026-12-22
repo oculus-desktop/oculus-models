@@ -1,0 +1,54 @@
+namespace OculusModels {
+
+// Installed models live in ~/.local/share/oculus-models/models/<id>/ with an installed.json next to the OCI layout
+public class Store : Object {
+    public string root { get; construct; }
+
+    public Store (string root) {
+        Object (root: root);
+    }
+
+    public static string default_root () {
+        return Path.build_filename (Environment.get_user_data_dir (), "oculus-models", "models");
+    }
+
+    public string path_of (string id) {
+        return Path.build_filename (root, id);
+    }
+
+    public bool is_installed (string id) {
+        return FileUtils.test (Path.build_filename (root, id, "installed.json"), FileTest.EXISTS);
+    }
+
+    public static void remove_tree (string path) {
+        if (!FileUtils.test (path, FileTest.EXISTS)) return;
+        if (FileUtils.test (path, FileTest.IS_DIR) && !FileUtils.test (path, FileTest.IS_SYMLINK)) {
+            try {
+                var dir = Dir.open (path);
+                string? name;
+                while ((name = dir.read_name ()) != null) {
+                    remove_tree (Path.build_filename (path, name));
+                }
+            } catch (Error e) {}
+        }
+        FileUtils.remove (path);
+    }
+
+    public string[] installed () {
+        string[] ids = {};
+        try {
+            var dir = Dir.open (root);
+            string? name;
+            while ((name = dir.read_name ()) != null) {
+                if (!name.has_prefix (".") && is_installed (name)) {
+                    ids += name;
+                }
+            }
+        } catch (Error e) {
+            // No models yet.
+        }
+        return ids;
+    }
+}
+
+}

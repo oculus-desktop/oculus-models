@@ -1,0 +1,88 @@
+using OculusModels;
+
+Hardware desktop () {
+    var hw = new Hardware ();
+    hw.ram_bytes = (uint64) (62 * GIB);
+    hw.npu = true;
+    var g = new Gpu ();
+    g.name = "RTX 5060 Ti"; g.vendor = "nvidia"; g.vram_bytes = 16311UL * 1024 * 1024;
+    hw.gpus.add (g);
+    return hw;
+}
+
+Hardware laptop () {
+    var hw = new Hardware ();
+    hw.ram_bytes = (uint64) (31 * GIB);
+    var g = new Gpu ();
+    g.name = "RTX 4070 Laptop"; g.vendor = "nvidia"; g.vram_bytes = 8188UL * 1024 * 1024;
+    hw.gpus.add (g);
+    return hw;
+}
+
+Placement place (Catalog c, string id, Hardware hw, bool gpu_on_battery = false) {
+    return Fit.check (c.find (id), hw, c, gpu_on_battery).placement;
+}
+
+Catalog c;
+
+int main (string[] args) {
+    Test.init (ref args);
+    var path = Environment.get_variable ("CATALOG") ?? "../data/catalog.json";
+    try {
+        c = Catalog.load (path);
+    } catch (Error e) {
+        error ("Could not load %s: %s", path, e.message);
+    }
+
+    Test.add_func ("/fit/desktop", () => {
+        var hw = desktop ();
+        assert (place (c, "npu-small", hw) == Placement.NPU);
+        assert (place (c, "devstral-small-2", hw) == Placement.GPU);
+        assert (place (c, "z-image-turbo", hw) == Placement.GPU);
+        // 16 GiB nominal against a 15.9 GiB card: even the desktop offloads a little for video.
+        assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
+    });
+
+    Test.add_func ("/fit/laptop", () => {
+        var hw = laptop ();
+        // No NPU on the laptop, and 8 GiB nominal does not fit 8188 MiB, so even the 8 GiB models offload.
+        assert (place (c, "npu-small", hw) == Placement.GPU);
+        assert (place (c, "ace-step-1.5-turbo", hw) == Placement.GPU_OFFLOAD);
+        assert (place (c, "flux2-klein-4b", hw) == Placement.GPU_OFFLOAD);
+        assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
+        assert (place (c, "devstral-small-2", hw) == Placement.GPU_OFFLOAD);
+    });
+
+    Test.add_func ("/fit/battery", () => {
+        var hw = laptop ();
+        hw.power = PowerSource.BATTERY;
+        // The GPU is skipped on battery: models that can run on the CPU do, the rest do not run.
+        assert (place (c, "qwen3-8b", hw) == Placement.CPU);
+        assert (place (c, "ace-step-1.5-turbo", hw) == Placement.NONE);
+        assert (place (c, "ace-step-1.5-turbo", hw, true) == Placement.GPU_OFFLOAD);
+    });
+
+    Test.add_func ("/fit/suggestion", () => {
+        var hw = new Hardware ();
+        hw.ram_bytes = (uint64) (8 * GIB);
+        var r = Fit.check (c.find ("devstral-small-2"), hw, c);
+        assert (r.placement == Placement.NONE);
+        // qwen3-8b needs 8 GiB of RAM on the CPU, which this PC has.
+        assert (r.suggestion == "qwen3-8b");
+        var none = Fit.check (c.find ("z-image-turbo"), hw, c);
+        assert (none.placement == Placement.NONE);
+        assert (none.suggestion == null);
+    });
+
+    Test.add_func ("/api/routes", () => {
+        var api = new Api (desktop (), c, new Store ("/nonexistent"));
+        string body;
+        assert (api.handle ("GET", "/v1/models", out body) == 200);
+        assert (api.handle ("GET", "/oculus/v1/catalog", out body) == 200);
+        assert (body.contains ("\"placement\":\"gpu\""));
+        assert (api.handle ("POST", "/v1/chat/completions", out body) == 501);
+        assert (api.handle ("GET", "/nope", out body) == 404);
+    });
+
+    return Test.run ();
+}

@@ -1,0 +1,24 @@
+#!/usr/bin/python3 -I
+"""Writes a tiny OCI image layout (one model "layer") to $1, tagged $2, for the install test."""
+import hashlib, json, os, sys
+
+root, tag = sys.argv[1], sys.argv[2]
+blobs = os.path.join(root, "blobs", "sha256")
+os.makedirs(blobs, exist_ok=True)
+
+def blob(data, media):
+    d = hashlib.sha256(data).hexdigest()
+    with open(os.path.join(blobs, d), "wb") as f:
+        f.write(data)
+    return {"mediaType": media, "digest": "sha256:" + d, "size": len(data)}
+
+config = blob(b"{}", "application/vnd.oci.empty.v1+json")
+weights = blob(b"not really weights\n" * 100, "application/vnd.oculus.model.weights.v1")
+manifest = {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.manifest.v1+json",
+            "config": config, "layers": [weights]}
+m = blob(json.dumps(manifest).encode(), "application/vnd.oci.image.manifest.v1+json")
+m["annotations"] = {"org.opencontainers.image.ref.name": tag}
+with open(os.path.join(root, "oci-layout"), "w") as f:
+    json.dump({"imageLayoutVersion": "1.0.0"}, f)
+with open(os.path.join(root, "index.json"), "w") as f:
+    json.dump({"schemaVersion": 2, "manifests": [m]}, f)

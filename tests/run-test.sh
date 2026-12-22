@@ -1,0 +1,62 @@
+#!/bin/bash
+# Installs test models and chats with them through the daemon, with a stand-in for llama-server.
+# usage: run-test.sh DAEMON TESTDIR   (run inside dbus-run-session)
+set -u
+daemon=$1; here=$2
+for tool in skopeo gdbus curl python3; do command -v $tool >/dev/null || { echo "$tool not installed"; exit 77; }; done
+
+work=$(mktemp -d); trap 'kill $pid 2>/dev/null; rm -rf "$work"' EXIT
+for m in tiny tiny2; do python3 -I "$here/make-oci.py" "$work/src/$m" stable || exit 1; done
+export FAKE_LOG="$work/fake.log"
+chmod +x "$here/fake-llama-server.py"
+
+OCULUS_MODELS_LLAMA_SERVER="$here/fake-llama-server.py" OCULUS_MODELS_IDLE_SECONDS=2 \
+OCULUS_MODELS_SOURCE_PREFIX="oci:$work/src/" "$daemon" --catalog "$here/test-catalog.json" \
+    --socket "$work/run/api.sock" --store "$work/store" 2>"$work/log" &
+pid=$!
+for i in $(seq 50); do [ -S "$work/run/api.sock" ] && break; sleep 0.1; done
+sleep 0.3
+fail() { echo "FAIL: $1"; echo "--- daemon"; cat "$work/log"; echo "--- fake"; cat "$FAKE_LOG" 2>/dev/null; exit 1; }
+call() { gdbus call --session --dest com.oculusdesktop.Models1 --object-path /com/oculusdesktop/Models1 \
+    --method com.oculusdesktop.Models1."$1" "${@:2}" 2>&1; }
+chat() { curl -s --max-time 20 --unix-socket "$work/run/api.sock" -w ' [%{http_code}]' \
+    -H 'Content-Type: application/json' -d "$1" http://localhost/v1/chat/completions; }
+
+# Nothing installed: a clear refusal and no model server started
+out=$(chat '{"model":"tiny","messages":[{"role":"user","content":"hi"}]}')
+echo "$out" | grep -q '\[404\]' || fail "uninstalled model not a 404: $out"
+[ ! -e "$FAKE_LOG" ] || fail "a model server started for an uninstalled model"
+
+call Install tiny >/dev/null || fail "install tiny"
+call Install tiny2 >/dev/null || fail "install tiny2"
+
+# No model named: two are installed, so the request is refused
+out=$(chat '{"messages":[{"role":"user","content":"hi"}]}')
+echo "$out" | grep -q '\[404\]' || fail "request without a model not refused: $out"
+
+out=$(chat '{"model":"tiny","messages":[{"role":"user","content":"hello"}]}')
+echo "$out" | grep -q 'echo:hello' || fail "chat failed: $out"
+echo "$out" | grep -q '\[200\]' || fail "chat status: $out"
+grep -q "start model=" "$FAKE_LOG" || fail "no model server started"
+
+# Streaming comes through with all its chunks
+out=$(chat '{"model":"tiny","stream":true,"messages":[{"role":"user","content":"streamed"}]}')
+for w in echo streamed '\[DONE\]'; do echo "$out" | grep -q "$w" || fail "stream missing $w: $out"; done
+
+# A second request reuses the server; a different model swaps it
+[ "$(grep -c '^start' "$FAKE_LOG")" = 1 ] || fail "server restarted for the same model: $(cat "$FAKE_LOG")"
+out=$(chat '{"model":"tiny2","messages":[{"role":"user","content":"two"}]}')
+echo "$out" | grep -q 'echo:two' || fail "second model failed: $out"
+[ "$(grep -c '^start' "$FAKE_LOG")" = 2 ] || fail "model did not swap: $(cat "$FAKE_LOG")"
+[ "$(grep -c '^stop' "$FAKE_LOG")" = 1 ] || fail "first model server not stopped: $(cat "$FAKE_LOG")"
+
+# Idle unload
+sleep 4
+[ "$(grep -c '^stop' "$FAKE_LOG")" = 2 ] || fail "idle model not unloaded: $(cat "$FAKE_LOG")"
+out=$(chat '{"model":"tiny","messages":[{"role":"user","content":"again"}]}')
+echo "$out" | grep -q 'echo:again' || fail "reload after unload failed: $out"
+
+# Quitting stops the model server too
+kill $pid; wait $pid 2>/dev/null
+[ "$(grep -c '^stop' "$FAKE_LOG")" = 3 ] || fail "model server left running at exit: $(cat "$FAKE_LOG")"
+echo "run test passed"

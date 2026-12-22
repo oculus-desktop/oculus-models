@@ -1,0 +1,73 @@
+namespace OculusModels {
+
+const double GIB = 1024.0 * 1024.0 * 1024.0;
+
+public class ModelInfo : Object {
+    public string id { get; set; }
+    public string name { get; set; }
+    public string kind { get; set; }
+    public uint64 download_bytes { get; set; }
+    public uint64 vram_bytes { get; set; }
+    public uint64 ram_bytes { get; set; }
+    public uint64 min_offload_vram_bytes { get; set; }
+    public bool offload { get; set; }
+    public string[] devices { get; set; default = {}; }
+    public string licence { get; set; }
+    public string redistributable { get; set; }
+    public bool verified { get; set; }
+    public string? smaller { get; set; }
+
+    public bool supports (string device) {
+        foreach (var d in devices) {
+            if (d == device) return true;
+        }
+        return false;
+    }
+}
+
+public class Catalog : Object {
+    public GenericArray<ModelInfo> models = new GenericArray<ModelInfo> ();
+
+    public ModelInfo? find (string id) {
+        foreach (var m in models) {
+            if (m.id == id) return m;
+        }
+        return null;
+    }
+
+    public static Catalog load (string path) throws Error {
+        var parser = new Json.Parser ();
+        parser.load_from_file (path);
+        var root = parser.get_root ().get_object ();
+        var catalog = new Catalog ();
+        foreach (var node in root.get_array_member ("models").get_elements ()) {
+            var o = node.get_object ();
+            var m = new ModelInfo ();
+            m.id = o.get_string_member ("id");
+            m.name = o.get_string_member ("name");
+            m.kind = o.get_string_member ("kind");
+            m.download_bytes = gib (o, "download_gib");
+            m.vram_bytes = gib (o, "vram_gib");
+            m.ram_bytes = gib (o, "ram_gib");
+            m.min_offload_vram_bytes = o.has_member ("min_offload_vram_gib") ? gib (o, "min_offload_vram_gib") : m.vram_bytes / 2;
+            m.offload = o.get_boolean_member ("offload");
+            string[] devices = {};
+            foreach (var d in o.get_array_member ("devices").get_elements ()) {
+                devices += d.get_string ();
+            }
+            m.devices = devices;
+            m.licence = o.get_string_member ("licence");
+            m.redistributable = o.get_string_member ("redistributable");
+            m.verified = o.get_boolean_member ("verified");
+            m.smaller = o.has_member ("smaller") ? o.get_string_member ("smaller") : null;
+            catalog.models.add (m);
+        }
+        return catalog;
+    }
+
+    static uint64 gib (Json.Object o, string member) {
+        return (uint64) (o.get_double_member (member) * GIB);
+    }
+}
+
+}
