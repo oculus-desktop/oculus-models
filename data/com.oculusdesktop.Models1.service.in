@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=com.oculusdesktop.Models1
+Exec=@libexecdir@/oculus-modelsd
+SystemdService=oculus-models.service

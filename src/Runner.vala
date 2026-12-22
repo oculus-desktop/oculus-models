@@ -19,6 +19,10 @@ public class Runner : Object {
 
     Subprocess? proc = null;
     string? loaded_id = null;
+    string loaded_device = "";
+
+    // The model loaded or unloaded (the panel indicator follows this)
+    public signal void changed ();
     Soup.Session? session = null;
     uint idle_source = 0;
     uint active = 0;
@@ -32,6 +36,11 @@ public class Runner : Object {
 
     public string? loaded () {
         return loaded_id;
+    }
+
+    // "gpu", "gpu-offload", "cpu" or "npu" for the loaded model; empty when none is loaded
+    public string device () {
+        return loaded_device;
     }
 
     // Picks the model for a request: the named one, or the only one installed.
@@ -157,6 +166,8 @@ public class Runner : Object {
                     if (msg.status_code == 200) {
                         session = s;
                         loaded_id = id;
+                        loaded_device = fit.placement.to_string ();
+                        changed ();
                         return;
                     }
                 } catch (Error e) {
@@ -176,6 +187,8 @@ public class Runner : Object {
         var p = proc;
         proc = null;
         loaded_id = null;
+        loaded_device = "";
+        changed ();
         session = null;
         p.send_signal (Posix.Signal.TERM);
         var timeout = Timeout.add_seconds (10, () => {

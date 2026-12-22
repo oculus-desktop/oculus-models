@@ -6,10 +6,15 @@ public class Service : Object {
     Api api;
     Installer installer;
     Store store;
+    Runner runner;
 
     public signal void install_state (string id, string state, string message);
+    // The model loaded in memory changed: its id and the device it runs on, both empty when nothing is loaded
+    public signal void loaded_changed (string id, string device);
 
-    public Service (Api api, Installer installer, Store store) {
+    public Service (Api api, Installer installer, Store store, Runner runner) {
+        this.runner = runner;
+        runner.changed.connect (() => loaded_changed (runner.loaded () ?? "", runner.device ()));
         this.api = api;
         this.installer = installer;
         this.store = store;
@@ -26,6 +31,11 @@ public class Service : Object {
         string body;
         api.handle ("GET", "/oculus/v1/catalog", out body);
         return body;
+    }
+
+    // The model in memory now: [id, device], empty strings when none
+    public string[] get_loaded () throws DBusError, IOError {
+        return { runner.loaded () ?? "", runner.device () };
     }
 
     public string[] list_installed () throws DBusError, IOError {

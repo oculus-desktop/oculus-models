@@ -1,9 +1,18 @@
 install_data('catalog.json', install_dir: datadir / 'oculus-models')
 
-systemd_user_dir = prefix / 'lib' / 'systemd' / 'user'
+service_conf = configuration_data()
+service_conf.set('libexecdir', libexecdir)
+
+# Started on demand by the first call to com.oculusdesktop.Models1, not at sign-in
+configure_file(
+    input: 'com.oculusdesktop.Models1.service.in',
+    output: 'com.oculusdesktop.Models1.service',
+    configuration: service_conf,
+    install_dir: datadir / 'dbus-1' / 'services',
+)
 configure_file(
     input: 'oculus-models.service.in',
     output: 'oculus-models.service',
-    configuration: {'libexecdir': libexecdir},
-    install_dir: systemd_user_dir,
+    configuration: service_conf,
+    install_dir: prefix / 'lib' / 'systemd' / 'user',
 )

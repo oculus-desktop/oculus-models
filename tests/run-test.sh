@@ -39,6 +39,11 @@ echo "$out" | grep -q 'echo:hello' || fail "chat failed: $out"
 echo "$out" | grep -q '\[200\]' || fail "chat status: $out"
 grep -q "start model=" "$FAKE_LOG" || fail "no model server started"
 
+# The service says which model is in memory and where it runs (the panel indicator follows this)
+out=$(call GetLoaded)
+echo "$out" | grep -q "'tiny'" || fail "GetLoaded does not name the loaded model: $out"
+echo "$out" | grep -Eq "'(gpu|gpu-offload|cpu|npu)'" || fail "GetLoaded has no device: $out"
+
 # Streaming comes through with all its chunks
 out=$(chat '{"model":"tiny","stream":true,"messages":[{"role":"user","content":"streamed"}]}')
 for w in echo streamed '\[DONE\]'; do echo "$out" | grep -q "$w" || fail "stream missing $w: $out"; done
@@ -53,6 +58,8 @@ echo "$out" | grep -q 'echo:two' || fail "second model failed: $out"
 # Idle unload
 sleep 4
 [ "$(grep -c '^stop' "$FAKE_LOG")" = 2 ] || fail "idle model not unloaded: $(cat "$FAKE_LOG")"
+out=$(call GetLoaded)
+echo "$out" | grep -q "'', ''" || fail "GetLoaded still names a model after the unload: $out"
 out=$(chat '{"model":"tiny","messages":[{"role":"user","content":"again"}]}')
 echo "$out" | grep -q 'echo:again' || fail "reload after unload failed: $out"
 

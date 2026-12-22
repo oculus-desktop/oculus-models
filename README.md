@@ -28,6 +28,12 @@ Flatpak reaches it only with `--filesystem=xdg-run/oculus-models`.
   name an installed model, or be the only one installed. `OCULUS_MODELS_LLAMA_SERVER` and `OCULUS_MODELS_CONTEXT`
   (default 8192) override the binary and context size.
 
+- **What is loaded**: `GetLoaded` returns `[id, device]` (empty strings when nothing is), and `LoadedChanged` fires on load and
+  unload. The panel indicator (`oculus-panel-models`) follows it.
+- **Bus activation**: `com.oculusdesktop.Models1.service` starts the daemon on the first call, and
+  `oculus-models.service` (a user unit, `Type=dbus`) is what systemd runs. It is not started at sign-in. Checked by
+  installing to a prefix and calling `GetHardware` on a private session bus with no daemon running.
+
 ## Not built yet
 The mirror itself (nothing is published to ghcr yet, and no catalog entry is marked redistributable), signature
 checks on pulled artifacts, download progress, the NPU through OpenVINO GenAI (an NPU placement falls back to the GPU or
