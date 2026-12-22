@@ -15,6 +15,7 @@ models_sources = files(
     'Runner.vala',
     'Proxy.vala',
     'Server.vala',
+    'Music.vala',
 )
 
 daemon = executable(

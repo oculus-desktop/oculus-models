@@ -45,9 +45,9 @@ int main (string[] args) {
 
     Test.add_func ("/fit/laptop", () => {
         var hw = laptop ();
-        // No NPU on the laptop, and 8 GiB nominal does not fit 8188 MiB, so even the 8 GiB models offload.
+        // No NPU on the laptop. The music model needs 3 GiB, so it fits the 8 GiB card; the larger image and video models offload.
         assert (place (c, "npu-small", hw) == Placement.GPU);
-        assert (place (c, "ace-step-1.5-turbo", hw) == Placement.GPU_OFFLOAD);
+        assert (place (c, "ace-step-1.5-turbo", hw) == Placement.GPU);
         assert (place (c, "flux2-klein-4b", hw) == Placement.GPU_OFFLOAD);
         assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
         assert (place (c, "devstral-small-2", hw) == Placement.GPU_OFFLOAD);
@@ -58,8 +58,9 @@ int main (string[] args) {
         hw.power = PowerSource.BATTERY;
         // The GPU is skipped on battery: models that can run on the CPU do, the rest do not run.
         assert (place (c, "qwen3-8b", hw) == Placement.CPU);
-        assert (place (c, "ace-step-1.5-turbo", hw) == Placement.NONE);
-        assert (place (c, "ace-step-1.5-turbo", hw, true) == Placement.GPU_OFFLOAD);
+        assert (place (c, "ace-step-1.5-turbo", hw) == Placement.CPU);
+        assert (place (c, "flux2-klein-4b", hw) == Placement.NONE);
+        assert (place (c, "flux2-klein-4b", hw, true) == Placement.GPU_OFFLOAD);
     });
 
     Test.add_func ("/fit/suggestion", () => {

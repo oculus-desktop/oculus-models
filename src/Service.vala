@@ -7,14 +7,17 @@ public class Service : Object {
     Installer installer;
     Store store;
     Runner runner;
+    Music music;
 
     public signal void install_state (string id, string state, string message);
     // The model loaded in memory changed: its id and the device it runs on, both empty when nothing is loaded
     public signal void loaded_changed (string id, string device);
 
-    public Service (Api api, Installer installer, Store store, Runner runner) {
+    public Service (Api api, Installer installer, Store store, Runner runner, Music music) {
         this.runner = runner;
-        runner.changed.connect (() => loaded_changed (runner.loaded () ?? "", runner.device ()));
+        this.music = music;
+        runner.changed.connect (announce_loaded);
+        music.changed.connect (announce_loaded);
         this.api = api;
         this.installer = installer;
         this.store = store;
@@ -35,7 +38,18 @@ public class Service : Object {
 
     // The model in memory now: [id, device], empty strings when none
     public string[] get_loaded () throws DBusError, IOError {
-        return { runner.loaded () ?? "", runner.device () };
+        return loaded_now ();
+    }
+
+    string[] loaded_now () {
+        if (runner.loaded () != null) return { runner.loaded (), runner.device () };
+        if (music.loaded () != null) return { music.loaded (), "gpu" };
+        return { "", "" };
+    }
+
+    void announce_loaded () {
+        var now = loaded_now ();
+        loaded_changed (now[0], now[1]);
     }
 
     public string[] list_installed () throws DBusError, IOError {

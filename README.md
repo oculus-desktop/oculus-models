@@ -34,6 +34,20 @@ Flatpak reaches it only with `--filesystem=xdg-run/oculus-models`.
   `oculus-models.service` (a user unit, `Type=dbus`) is what systemd runs. It is not started at sign-in. Checked by
   installing to a prefix and calling `GetHardware` on a private session bus with no daemon running.
 
+## Music
+
+`POST /oculus/v1/music/generate` on the API socket makes a track with acestep.cpp's `ace-server` (`OCULUS_MODELS_ACE_SERVER`
+overrides the binary). Body: `caption` (required), and optionally `lyrics` (`[Instrumental]` for none), `duration`
+(seconds), `bpm`, `keyscale`, `vocal_language`, `seed`, `model` and `format` (`mp3`, `wav16`, `wav24`). The answer is the
+audio (`audio/mpeg` or `audio/wav`). The service starts `ace-server` on a free loopback port for the first request,
+runs the two jobs it needs (`/lm`, then `/synth`), keeps it for 60 s and stops it when idle or on exit. A music model is
+an OCI artifact whose layers carry `org.opencontainers.image.title` names ending in `.gguf` (the language model, text
+encoder, diffusion model and decoder); they are linked under those names into a folder the server scans.
+
+Checked with the real server on the RTX 5060 Ti and a 0.6B language model, turbo Q8 diffusion model: a 20 second track in
+about 5 s from cold, 4 s with the server running; about 1.7 GB of GPU memory. Not checked: CPU placement, other GPUs, the
+larger models, running music and a chat model at the same time (the two are not coordinated yet).
+
 ## Not built yet
 The mirror itself (nothing is published to ghcr yet, and no catalog entry is marked redistributable), signature
 checks on pulled artifacts, download progress, the NPU through OpenVINO GenAI (an NPU placement falls back to the GPU or
