@@ -59,6 +59,10 @@ def make(provider):
                                   else {"type": "error", "error": {"type": "rate_limit_error", "message": "slow down"}}, {"retry-after": "7"})
             if "break me" in text:
                 return self.reply(529 if provider == "anthropic" else 500, {"error": {"message": "overloaded", "type": "overloaded_error"}})
+            if "echo key" in text:  # a provider that repeats the key it was given inside a 400
+                got = self.headers.get("x-api-key") or (self.headers.get("Authorization") or "")[7:]
+                return self.reply(400, {"error": {"message": "bad request for key %s and prompt %s" % (got, text[:40]), "type": "invalid_request_error"}} if provider != "anthropic"
+                                  else {"type": "error", "error": {"type": "invalid_request_error", "message": "bad request for key %s" % got}})
             tool = "tool please" in text and body.get("tools")
             stream = body.get("stream")
             if provider == "anthropic":

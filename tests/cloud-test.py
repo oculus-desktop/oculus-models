@@ -31,7 +31,7 @@ spawn(["python3", here + "/fake-providers.py", work + "/urls"])
 wait_for(work + "/urls"); time.sleep(0.5)
 urls = open(work + "/urls").read()
 sock = work + "/api.sock"
-env = dict(os.environ, OCULUS_MODELS_PROVIDER_URLS=urls, OCULUS_MODELS_AI_ENABLED="1", OCULUS_MODELS_KEY_CALLERS="gdbus",
+env = dict(os.environ, OCULUS_MODELS_PROVIDER_URLS=urls, OCULUS_MODELS_AI_ENABLED="1", OCULUS_MODELS_KEY_CALLERS="gdbus", G_MESSAGES_DEBUG="all",
            XDG_CONFIG_HOME=work + "/cfg", GSETTINGS_BACKEND="memory", OCULUS_AI_POLICY_DIR=work + "/policy")
 log = open(work + "/daemon.log", "w")
 spawn([daemon, "--socket", sock, "--catalog", here + "/test-catalog.json", "--store", work + "/store"], env=env, stderr=log, stdout=log)
@@ -42,10 +42,13 @@ class Unix(http.client.HTTPConnection):
     def connect(self):
         self.sock = socket.socket(socket.AF_UNIX); self.sock.connect(sock)
 
+SEEN = []   # every reply body and error text the service produced, for the final secrecy check
+
 def call(method, path, body=None, headers=None):
     c = Unix()
     c.request(method, path, json.dumps(body) if body is not None else None, dict({"Content-Type": "application/json"}, **(headers or {})))
     r = c.getresponse(); data = r.read().decode()
+    SEEN.append(data)
     return r.status, dict(r.getheaders()), data
 
 def bus(method, *args, tool="gdbus"):
@@ -57,6 +60,7 @@ def bus(method, *args, tool="gdbus"):
     else:
         cmd += list(args)
     p = subprocess.run(cmd, capture_output=True, text=True)
+    SEEN.append(p.stdout + p.stderr)
     return p.returncode, p.stdout + p.stderr
 
 def chat(model, text, extra=None, headers=None, stream=False, tools=None):
@@ -178,11 +182,30 @@ s, h, b = chat("anthropic:claude-fake-1", "hi", headers=AGREE)
 check("a removed key is gone", rc == 0 and s in (401, 404) and ("no_key" in b or "model_not_found" in b or "Anthropic" in b), b)
 check("the keyring no longer holds it", "anthropic" not in open(work + "/secrets.dump").read())
 
+# -- a provider that repeats the key in its own error: the key must not come back out
+for p in ("anthropic", "openai"):
+    call("POST", "/oculus/v1/prefs?app=org.example.App", {"consent_add": "cloud:" + p})
+bus("SetProviderKey", "anthropic", KEYS["anthropic"])
+s, h, b = chat("anthropic:claude-fake-1", "echo key SECRETWORDS", headers=AGREE)
+check("a provider's own error text has the key scrubbed", s == 400 and "fake-key" not in b and "[key]" in b, b)
+s, h, b = chat("openai:gpt-fake-1", "echo key SECRETWORDS", headers=AGREE)
+check("the same for the OpenAI shape", s == 400 and "fake-key" not in b and "[key]" in b, b)
+
+# -- the D-Bus interface has no property or signal that could carry a key or content
+intro = (subprocess.run(["gdbus", "introspect", "--session", "--dest", "com.oculusdesktop.Models1", "--object-path", "/com/oculusdesktop/Models1"], capture_output=True, text=True).stdout)
+SEEN.append(intro)
+mine = intro.split("interface com.oculusdesktop.Models1")[1].split("interface ")[0] if "interface com.oculusdesktop.Models1" in intro else intro
+check("Models1 exposes no properties", "readonly" not in mine and "readwrite" not in mine and "properties" not in mine.lower().split("methods")[0], mine[:400])
+sigs = [l.strip() for l in mine.splitlines() if l.strip().startswith("signal")]
+check("its signals carry only model ids and states", all("Provider" not in l and "key" not in l.lower() for l in sigs), sigs)
+
 # -- nothing sensitive in the log
 for p in procs[2:]: pass
 logtext = open(work + "/daemon.log").read()
 check("no key in the daemon log", "fake-key" not in logtext, logtext[-300:])
-check("no prompt in the daemon log", "secret mail" not in logtext and "tool please" not in logtext)
+check("no prompt in the daemon log", "secret mail" not in logtext and "tool please" not in logtext and "SECRETWORDS" not in logtext)
+check("no key or prompt in anything the service answered or any error it raised", not any("fake-key" in t for t in SEEN), [t[:120] for t in SEEN if "fake-key" in t])
+check("no key in the keyring's labels or attributes", "fake-key" not in open(work + "/secrets.dump").read())
 
 for p in procs: p.terminate()
 print("FAILED: %s" % fails if fails else "all passed")
