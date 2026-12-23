@@ -12,13 +12,6 @@ public class ModelList : Object {
         Object (hardware: hardware, catalog: catalog, store: store);
     }
 
-    // Whether the model can be given tools. Chat and coding models can, except a model that only runs on the NPU, whose
-    // runner does not do tool calls. (To follow the catalog's own `tools` flag once that is merged.)
-    public static bool supports_tools (ModelInfo m) {
-        if (m.kind != "chat" && m.kind != "coding") return false;
-        return !(m.devices.length == 1 && m.devices[0] == "npu");
-    }
-
     public Json.Node to_json () {
         var b = new Json.Builder ();
         b.begin_object ().set_member_name ("models").begin_array ();
@@ -34,7 +27,7 @@ public class ModelList : Object {
             // Where it would run on this computer now: npu, gpu, gpu-offload or cpu ("none" when it no longer fits)
             b.set_member_name ("device").add_string_value (fit.placement.to_string ());
             b.set_member_name ("small").add_boolean_value (m.small);
-            b.set_member_name ("tools").add_boolean_value (supports_tools (m));
+            b.set_member_name ("tools").add_boolean_value (m.tools);
             b.set_member_name ("fit");
             b.add_value (Fit.result_json (m, fit));
             b.end_object ();
