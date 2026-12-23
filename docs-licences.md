@@ -9,9 +9,11 @@ licence text (and any NOTICE) beside the weights. Re-check when a model's commit
 | gemma-4-12b | google/gemma-4-12B-it (and the `-qat-q4_0-gguf` build) | 43c9d014b231 / 29d097773436 | Apache-2.0 | card metadata (`license_link` points at Google's Gemma 4 licence page); no LICENSE file in the repo | metadata only |
 | qwen3-8b | Qwen/Qwen3-8B | b968826d9c46 | Apache-2.0 | `LICENSE` read: Apache License 2.0 text | **file read** |
 | devstral-small-2 | mistralai/Devstral-Small-2-24B-Instruct-2512 | d9ff3a2e073c | Apache-2.0 | card says "licensed under the Apache 2.0 License"; no LICENSE file. The 123B Devstral 2 is different (modified MIT, revenue cap): never mirror it | card text |
+| qwen2.5-coder-1.5b | Qwen/Qwen2.5-Coder-1.5B | read 2026-12-23 | Apache-2.0 | `LICENSE` read: Apache License 2.0 text. The 3B size is under the Qwen research licence: never mirror it | **file read** |
+| qwen2.5-coder-7b | Qwen/Qwen2.5-Coder-7B | read 2026-12-23 | Apache-2.0 | `LICENSE` read: Apache License 2.0 text | **file read** |
 | flux2-klein-4b | black-forest-labs/FLUX.2-klein-4B | e7b7dc27f91d | Apache-2.0 | `LICENSE.md` read: Apache License 2.0 text. The 9B and dev variants are non-commercial: never mirror them | **file read** |
-| z-image-turbo | Tongyi-MAI/Z-Image-Turbo | f332072aa78b | Apache-2.0 | card metadata only; no LICENSE file | metadata only |
-| wan-2.2-ti2v-5b | Wan-AI/Wan2.2-TI2V-5B | 921dbaf3f167 | Apache-2.0 | card text "licensed under the Apache 2.0 License" and a pointer to LICENSE.txt, which is not in the repo | card text |
+| z-image-turbo | Tongyi-MAI/Z-Image-Turbo | f332072aa78b | Apache-2.0 | card metadata, and the project's GitHub repo (Tongyi-MAI/Z-Image) `LICENSE` read on 2026-12-23: Apache License 2.0 text; the weights repo has no LICENSE file | **file read** (code repo) |
+| wan-2.2-ti2v-5b | Wan-AI/Wan2.2-TI2V-5B | 921dbaf3f167 | Apache-2.0 | card text "licensed under the Apache 2.0 License" and a pointer to LICENSE.txt, which is not in the weights repo; the GitHub repo Wan-Video/Wan2.2 `LICENSE.txt` read on 2026-12-23: Apache License 2.0 text | **file read** (code repo) |
 | ace-step-1.5-turbo | ACE-Music/Ace-Step1.5 (GitHub ACE-Music/ACE-Step-1.5) | 19671f406d60 | MIT | card metadata; the GitHub repo has an MIT LICENSE; the weights repo has no LICENSE file; the turbo checkpoint lives in `acestep-v15-turbo`, whose repo metadata could not be read | metadata only, turbo repo unverified |
 | npu-small | not chosen | n/a | n/a | no model picked yet | open |
 
