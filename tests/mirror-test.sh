@@ -14,7 +14,7 @@ fail() { echo "FAIL: $1"; exit 1; }
 ref=docker://ghcr.io/oculus-desktop/models/$id:stable
 
 # 1. Anyone can read it: no login
-skopeo inspect --no-creds "$ref" >/dev/null 2>&1 || fail "$ref cannot be read anonymously (is the package public?)"
+skopeo inspect --raw --no-creds "$ref" >/dev/null 2>&1 || fail "$ref cannot be read anonymously (is the package public?)"
 
 # 2. Signed by the models key (what /etc/containers/policy.json makes of it)
 if [ -n "${OCULUS_TEST_MIRROR_KEY:-}" ]; then
