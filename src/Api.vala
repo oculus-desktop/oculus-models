@@ -29,6 +29,9 @@ public class Api : Object {
                 case "/oculus/v1/catalog":
                     body = generate (catalog_json ());
                     return 200;
+                case "/oculus/v1/models":
+                    body = generate (new ModelList (hardware, catalog, store).to_json ());
+                    return 200;
             }
         } else if (method == "POST" && (path == "/v1/chat/completions" || path == "/v1/completions" || path == "/v1/embeddings" || path == "/api/chat" || path == "/api/generate")) {
             body = error_body ("Running models is not built yet.", "not_implemented");

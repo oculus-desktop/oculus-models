@@ -103,5 +103,28 @@ int main (string[] args) {
         assert (api.handle ("GET", "/nope", out body) == 404);
     });
 
+    Test.add_func ("/api/model-list", () => {
+        // Only installed models are listed, each with where it runs and what it can do
+        var root = DirUtils.make_tmp ("modellist-XXXXXX");
+        foreach (var id in new string[] { "qwen3-8b", "qwen3-4b-npu", "ace-step-1.5-turbo" }) {
+            DirUtils.create_with_parents (Path.build_filename (root, id), 0700);
+            FileUtils.set_contents (Path.build_filename (root, id, "installed.json"), "{}");
+        }
+        string body;
+        var api = new Api (desktop (), c, new Store (root));
+        assert (api.handle ("GET", "/oculus/v1/models", out body) == 200);
+        var list = Json.from_string (body).get_object ().get_array_member ("models");
+        assert (list.get_length () == 3);
+        var by_id = new HashTable<string, Json.Object> (str_hash, str_equal);
+        foreach (var n in list.get_elements ()) by_id[n.get_object ().get_string_member ("id")] = n.get_object ();
+        var eight = by_id["qwen3-8b"];
+        assert (eight.get_string_member ("provider") == "oculus" && eight.get_string_member ("where") == "local");
+        assert (eight.get_string_member ("device") == "gpu" && eight.get_boolean_member ("tools") && !eight.get_boolean_member ("small"));
+        var four = by_id["qwen3-4b-npu"];
+        assert (four.get_string_member ("device") == "npu" && four.get_boolean_member ("small") && !four.get_boolean_member ("tools"));
+        assert (!by_id["ace-step-1.5-turbo"].get_boolean_member ("tools"));
+        Store.remove_tree (root);
+    });
+
     return Test.run ();
 }

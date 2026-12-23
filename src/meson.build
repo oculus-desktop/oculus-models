@@ -10,6 +10,7 @@ models_sources = files(
     'Catalog.vala',
     'Fit.vala',
     'Store.vala',
+    'ModelList.vala',
     'Api.vala',
     'Installer.vala',
     'Service.vala',
