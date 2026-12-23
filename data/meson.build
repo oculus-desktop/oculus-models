@@ -1,7 +1,5 @@
 install_data('catalog.json', install_dir: datadir / 'oculus-models')
 
-# Runs OpenVINO models (the NPU) the way llama-server runs GGUF ones; the service starts it when a model is laid out for OpenVINO
-install_data('oculus-models-openvino', install_dir: get_option('bindir'), install_mode: 'rwxr-xr-x')
 
 service_conf = configuration_data()
 service_conf.set('libexecdir', libexecdir)

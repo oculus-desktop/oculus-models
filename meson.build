@@ -21,5 +21,6 @@ deps = [
 ]
 
 subdir('data')
+subdir('openvino')
 subdir('src')
 subdir('tests')

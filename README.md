@@ -69,8 +69,9 @@ model therefore no longer unload each other. Otherwise the old behaviour applies
 model has its own socket (`llama-<id>.sock`) and idle timer; `GetLoaded` names the one used last.
 
 ## The NPU (OpenVINO)
-A model whose artifact holds `openvino_model.xml` and its tokenizer files is run by `oculus-models-openvino` (a small Python
-server on OpenVINO GenAI, answering the same `/health` and chat/completions calls as llama-server on the same socket), on the
+A model whose artifact holds `openvino_model.xml` and its tokenizer files is run by `oculus-models-openvino` (a small Vala
+server over OpenVINO GenAI's C interface, answering `/health` and chat completions like llama-server on the same socket; plain
+`/v1/completions` are not served, a completion model runs on llama.cpp), on the
 NPU when there is one, else the GPU or CPU. Checked with the real NPU (Intel AI Boost) and `OpenVINO/Qwen3-8B-int4-cw-ov`, through the daemon:
 chat and streaming work; about 10 s to the first token whatever the prompt length up to 1024 tokens (the NPU prefills in fixed 1024-token
 chunks), then about 6 tokens a second. That suits short background jobs, not conversation. It runs on the host only: the toolbox's NPU driver
