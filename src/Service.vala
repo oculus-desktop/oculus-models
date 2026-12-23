@@ -92,9 +92,9 @@ public class Service : Object {
     }
 
     // The installed models the mirror has a newer copy of, as a JSON array (see Installer.updates_available).
-    // Only reports; nothing is downloaded or replaced. Empty when AI is off.
+    // Only reports; nothing is downloaded or replaced. Empty when AI is off or a parent has not allowed downloads.
     public async string check_updates () throws DBusError, IOError {
-        if (!Enabled.get ()) return "[]";
+        if (!Enabled.service () || !Enabled.permits ("downloads")) return "[]";
         return yield installer.updates_available ();
     }
 
