@@ -65,7 +65,7 @@ or `result.data[]` with `b64_json` is accepted), the recipe slot names for each 
 ## Not built yet
 The mirror itself (nothing is published to ghcr yet, and no catalog entry is marked redistributable), signature
 checks on pulled artifacts, download progress, the NPU through OpenVINO GenAI (an NPU placement falls back to the GPU or
-CPU in llama.cpp for now), embeddings, Ollama-style chat routes, a video route, Settings > AI and the panel
+CPU in llama.cpp for now), embeddings, Ollama-style chat routes, a video route, AI Settings and the panel
 indicator. Runs are tested with a stand-in `llama-server`; the real one has only been checked to start with these
 flags and to fail cleanly on bad weights, not to answer with a real model.
 

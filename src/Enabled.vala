@@ -1,6 +1,6 @@
 namespace OculusModels {
 
-// Whether AI features are turned on (Settings > AI; Family turns it off for a child account). Read each time, so a change
+// Whether AI features are turned on (AI Settings; Family turns it off for a child account). Read each time, so a change
 // takes effect at once. OCULUS_MODELS_AI_ENABLED=0 or 1 overrides it for tests. Without the schema (a build run from
 // the source tree) it is on.
 public class Enabled : Object {
@@ -23,7 +23,7 @@ public class Enabled : Object {
     }
 
     public static string refusal () {
-        return "{\"error\":{\"message\":\"AI is turned off. Turn it on in Settings, AI.\",\"type\":\"ai_disabled\"}}";
+        return "{\"error\":{\"message\":\"AI is turned off. Turn it on in AI Settings.\",\"type\":\"ai_disabled\"}}";
     }
 }
 

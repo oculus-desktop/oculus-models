@@ -62,7 +62,7 @@ public class Service : Object {
 
     public async void install (string id) throws DBusError, IOError {
         if (!Enabled.get ()) {
-            throw new DBusError.ACCESS_DENIED ("AI is turned off. Turn it on in Settings, AI.");
+            throw new DBusError.ACCESS_DENIED ("AI is turned off. Turn it on in AI Settings.");
         }
         try {
             yield installer.install (id);
