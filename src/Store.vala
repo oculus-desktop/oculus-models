@@ -46,6 +46,17 @@ public class Store : Object {
         }
     }
 
+    public int64 installed_at (string id) {
+        try {
+            var parser = new Json.Parser ();
+            parser.load_from_file (Path.build_filename (root, id, "installed.json"));
+            var o = parser.get_root ().get_object ();
+            return o.has_member ("installed_at") ? o.get_int_member ("installed_at") : 0;
+        } catch (Error e) {
+            return 0;
+        }
+    }
+
     public string[] installed () {
         string[] ids = {};
         try {

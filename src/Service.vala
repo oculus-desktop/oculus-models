@@ -71,8 +71,10 @@ public class Service : Object {
         }
     }
 
-    // The installed models the mirror has a newer copy of. Only reports; nothing is downloaded or replaced.
-    public async string[] check_updates () throws DBusError, IOError {
+    // The installed models the mirror has a newer copy of, as a JSON array (see Installer.updates_available).
+    // Only reports; nothing is downloaded or replaced. Empty when AI is off.
+    public async string check_updates () throws DBusError, IOError {
+        if (!Enabled.get ()) return "[]";
         return yield installer.updates_available ();
     }
 

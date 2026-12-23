@@ -32,15 +32,16 @@ curl -s --unix-socket "$work/run/api.sock" http://localhost/v1/models | grep -q 
 
 # Installing again does not replace it; an update is its own call
 call Install tiny | grep -qi "already installed" || fail "second install not refused"
-[ "$(call CheckUpdates)" = "(@as [],)" ] || fail "no update expected yet: $(call CheckUpdates)"
+[ "$(call CheckUpdates)" = "('[]',)" ] || fail "no update expected yet: $(call CheckUpdates)"
 old=$(grep -o '"manifest_sha256":"[0-9a-f]*"' "$work/store/tiny/installed.json")
 rm -rf "$work/src/tiny/blobs/sha256/"*; python3 -I "$here/make-oci.py" "$work/src/tiny" stable v2
-call CheckUpdates | grep -q "'tiny'" || fail "newer mirror copy not reported: $(call CheckUpdates)"
+call CheckUpdates | grep -q '"id":"tiny"' || fail "newer mirror copy not reported: $(call CheckUpdates)"
+call CheckUpdates | grep -q '"installed_sha256":"[0-9a-f]\{64\}".*"mirror_sha256":"[0-9a-f]\{64\}"' || fail "digests missing: $(call CheckUpdates)"
 [ "$(grep -o '"manifest_sha256":"[0-9a-f]*"' "$work/store/tiny/installed.json")" = "$old" ] || fail "checking replaced the model"
 call Update nope | grep -qi "not installed" || fail "update of a model that is not installed not refused"
 call Update tiny >/dev/null || fail "update failed"
 [ "$(grep -o '"manifest_sha256":"[0-9a-f]*"' "$work/store/tiny/installed.json")" != "$old" ] || fail "update kept the old copy"
-[ "$(call CheckUpdates)" = "(@as [],)" ] || fail "still reports an update after updating"
+[ "$(call CheckUpdates)" = "('[]',)" ] || fail "still reports an update after updating"
 
 call Install nope | grep -qi "Unknown model" || fail "unknown model not refused"
 call Install locked | grep -qi "not mirrored" || fail "unmirrored model not refused"

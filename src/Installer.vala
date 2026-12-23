@@ -46,18 +46,27 @@ public class Installer : Object {
         }
     }
 
-    // The installed models whose mirror copy has changed since they were installed. A model is never replaced by this:
-    // an update only happens when a person asks for it (update ()). Offline or unreachable models are left out.
-    public async string[] updates_available () {
-        string[] ids = {};
+    // The installed models whose mirror copy has changed since they were installed, as JSON:
+    // [{"id", "installed_sha256", "installed_at", "mirror_sha256"}]. A model is never replaced by this: an update only
+    // happens when a person asks for it (update ()). Models whose mirror cannot be reached (offline) are left out.
+    public async string updates_available () {
+        var b = new Json.Builder ();
+        b.begin_array ();
         foreach (var id in store.installed ()) {
             var m = catalog.find (id);
             var have = store.installed_digest (id);
             if (m == null || have == null || m.redistributable != "yes") continue;
             var now = yield mirror_digest (m);
-            if (now != null && now != have) ids += id;
+            if (now == null || now == have) continue;
+            b.begin_object ();
+            b.set_member_name ("id").add_string_value (id);
+            b.set_member_name ("installed_sha256").add_string_value (have);
+            b.set_member_name ("installed_at").add_int_value (store.installed_at (id));
+            b.set_member_name ("mirror_sha256").add_string_value (now);
+            b.end_object ();
         }
-        return ids;
+        b.end_array ();
+        return Json.to_string (b.get_root (), false);
     }
 
     // Replaces an installed model with the mirror's newer copy. The new copy is downloaded beside the old one first,
