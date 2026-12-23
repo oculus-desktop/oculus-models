@@ -81,6 +81,8 @@ int main (string[] args) {
         assert (api.handle ("GET", "/v1/models", out body) == 200);
         assert (api.handle ("GET", "/oculus/v1/catalog", out body) == 200);
         assert (body.contains ("\"placement\":\"gpu\""));
+        // A completion model tells clients its fill-in-the-middle tokens
+        assert (body.contains ("\"fim\":{\"prefix\":\"<|fim_prefix|>\",\"suffix\":\"<|fim_suffix|>\",\"middle\":\"<|fim_middle|>\"}"));
         assert (api.handle ("POST", "/v1/chat/completions", out body) == 501);
         assert (api.handle ("GET", "/nope", out body) == 404);
     });

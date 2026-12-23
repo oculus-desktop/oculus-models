@@ -18,6 +18,10 @@ public class ModelInfo : Object {
     public string? smaller { get; set; }
     // The stable-diffusion.cpp recipe for image and video models (its id for the model family)
     public string? recipe { get; set; }
+    // The fill-in-the-middle tokens of a completion model, "" for other models
+    public string fim_prefix { get; set; default = ""; }
+    public string fim_suffix { get; set; default = ""; }
+    public string fim_middle { get; set; default = ""; }
 
     public bool supports (string device) {
         foreach (var d in devices) {
@@ -63,6 +67,12 @@ public class Catalog : Object {
             m.verified = o.get_boolean_member ("verified");
             m.smaller = o.has_member ("smaller") ? o.get_string_member ("smaller") : null;
             m.recipe = o.has_member ("recipe") ? o.get_string_member ("recipe") : m.id;
+            if (o.has_member ("fim")) {
+                var fim = o.get_object_member ("fim");
+                m.fim_prefix = fim.get_string_member ("prefix");
+                m.fim_suffix = fim.get_string_member ("suffix");
+                m.fim_middle = fim.get_string_member ("middle");
+            }
             catalog.models.add (m);
         }
         return catalog;
