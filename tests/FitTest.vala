@@ -84,6 +84,9 @@ int main (string[] args) {
         assert (body.contains ("\"placement\":\"gpu\""));
         // A completion model tells clients its fill-in-the-middle tokens
         assert (body.contains ("\"fim\":{\"prefix\":\"<|fim_prefix|>\",\"suffix\":\"<|fim_suffix|>\",\"middle\":\"<|fim_middle|>\"}"));
+        // The 4B model for the NPU is marked small; the others say so too, as false
+        assert (body.contains ("\"id\":\"qwen3-4b-npu\"") && body.contains ("\"small\":true"));
+        assert (body.contains ("\"small\":false"));
         assert (api.handle ("POST", "/v1/chat/completions", out body) == 501);
         assert (api.handle ("GET", "/nope", out body) == 404);
     });

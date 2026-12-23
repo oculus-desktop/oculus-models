@@ -15,6 +15,8 @@ public class ModelInfo : Object {
     public string licence { get; set; }
     public string redistributable { get; set; }
     public bool verified { get; set; }
+    // A small model: quick, but easily misled by text it reads and often wrong. Clients say so next to its answers.
+    public bool small { get; set; default = false; }
     public string? smaller { get; set; }
     // The stable-diffusion.cpp recipe for image and video models (its id for the model family)
     public string? recipe { get; set; }
@@ -65,6 +67,7 @@ public class Catalog : Object {
             m.licence = o.get_string_member ("licence");
             m.redistributable = o.get_string_member ("redistributable");
             m.verified = o.get_boolean_member ("verified");
+            m.small = o.has_member ("small") && o.get_boolean_member ("small");
             m.smaller = o.has_member ("smaller") ? o.get_string_member ("smaller") : null;
             m.recipe = o.has_member ("recipe") ? o.get_string_member ("recipe") : m.id;
             if (o.has_member ("fim")) {
