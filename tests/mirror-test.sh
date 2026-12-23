@@ -33,7 +33,7 @@ for i in $(seq 50); do [ -S "$work/run/api.sock" ] && break; sleep 0.1; done
 [ -S "$work/run/api.sock" ] || { cat "$work/log"; fail "daemon did not start"; }
 sleep 0.3
 out=$(gdbus call --session --dest com.oculusdesktop.Models1 --object-path /com/oculusdesktop/Models1 \
-    --method com.oculusdesktop.Models1.Install "$id" 2>&1) || fail "install failed: $out"
+    --timeout 3000 --method com.oculusdesktop.Models1.Install "$id" 2>&1) || fail "install failed: $out"
 oci="$work/store/$id/oci"
 [ -f "$oci/manifest.json" ] || fail "no manifest after install: $out"
 

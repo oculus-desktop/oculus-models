@@ -1,9 +1,9 @@
 {
-  "comment": "Launch catalog. Every size, device and licence below is unverified: check each against the model card before it is mirrored (docs ADR 0039). Sizes are what the model needs to run, in GiB.",
+  "comment": "Launch catalog. Every size, device and licence below is unverified: check each against the model card before it is mirrored (docs ADR 0041). Sizes are what the model needs to run, in GiB.",
   "models": [
-    {"id": "gemma-4-12b", "name": "Gemma 4 12B", "kind": "chat", "download_gib": 8.0, "vram_gib": 8.0, "ram_gib": 12.0, "devices": ["gpu", "cpu"], "offload": true, "licence": "Apache-2.0", "redistributable": "unknown", "verified": false, "smaller": "qwen3-8b"},
-    {"id": "qwen3-8b", "name": "Qwen3 8B", "kind": "coding", "download_gib": 5.0, "vram_gib": 6.0, "ram_gib": 8.0, "devices": ["gpu", "cpu"], "offload": true, "licence": "unknown", "redistributable": "unknown", "verified": false, "smaller": "npu-small"},
-    {"id": "devstral-small-2", "name": "Devstral Small 2", "kind": "coding", "download_gib": 14.0, "vram_gib": 15.0, "ram_gib": 20.0, "devices": ["gpu", "cpu"], "offload": true, "licence": "unknown", "redistributable": "unknown", "verified": false, "smaller": "qwen3-8b"},
+    {"id": "gemma-4-12b", "name": "Gemma 4 12B", "kind": "chat", "download_gib": 6.5, "vram_gib": 8.0, "ram_gib": 12.0, "devices": ["gpu", "cpu"], "offload": true, "licence": "Apache-2.0", "redistributable": "yes", "verified": false, "smaller": "qwen3-8b"},
+    {"id": "qwen3-8b", "name": "Qwen3 8B", "kind": "coding", "download_gib": 4.7, "vram_gib": 6.0, "ram_gib": 8.0, "devices": ["gpu", "cpu"], "offload": true, "licence": "Apache-2.0", "redistributable": "yes", "verified": false, "smaller": "npu-small"},
+    {"id": "devstral-small-2", "name": "Devstral Small 2", "kind": "coding", "download_gib": 13.4, "vram_gib": 15.0, "ram_gib": 20.0, "devices": ["gpu", "cpu"], "offload": true, "licence": "Apache-2.0", "redistributable": "yes", "verified": false, "smaller": "qwen3-8b"},
     {"id": "npu-small", "name": "Small model for the NPU", "kind": "chat", "download_gib": 2.5, "vram_gib": 3.0, "ram_gib": 4.0, "devices": ["npu", "gpu", "cpu"], "offload": false, "licence": "unknown", "redistributable": "unknown", "verified": false},
     {"id": "ace-step-1.5-turbo", "name": "ACE-Step 1.5 Turbo", "kind": "music", "download_gib": 4.1, "vram_gib": 3.0, "ram_gib": 8.0, "devices": ["gpu", "cpu"], "offload": true, "licence": "unknown", "redistributable": "unknown", "verified": false},
     {"id": "flux2-klein-4b", "name": "FLUX.2 Klein 4B", "kind": "image", "download_gib": 12.0, "vram_gib": 12.0, "ram_gib": 24.0, "devices": ["gpu"], "offload": true, "licence": "unknown", "redistributable": "unknown", "verified": false},
