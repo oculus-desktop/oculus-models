@@ -11,7 +11,7 @@ python3 -I "$here/make-oci.py" "$work/src/npu-tiny" stable openvino || exit 1
 export FAKE_LOG="$work/fake.log"
 chmod +x "$here/fake-llama-server.py"
 
-OCULUS_MODELS_LLAMA_SERVER="$here/fake-llama-server.py" OCULUS_MODELS_OPENVINO="$here/fake-llama-server.py" OCULUS_MODELS_IDLE_SECONDS=2 \
+OCULUS_MODELS_LLAMA_SERVER="$here/fake-llama-server.py" OCULUS_MODELS_OPENVINO="$here/fake-llama-server.py" OCULUS_MODELS_IDLE_SECONDS=2 OCULUS_MODELS_MAX_RESIDENT=1 \
 OCULUS_MODELS_SOURCE_PREFIX="oci:$work/src/" "$daemon" --catalog "$here/test-catalog.json" \
     --socket "$work/run/api.sock" --store "$work/store" 2>"$work/log" &
 pid=$!

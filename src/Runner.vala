@@ -8,39 +8,79 @@ errordomain RunError {
     START_FAILED
 }
 
-// Runs one model at a time in a llama-server child on a private Unix socket, and unloads it after it has been idle.
-// The model is picked per request, so a change of model waits for running requests and then swaps.
+// One model server that is running: its process, the socket it listens on, and how many requests are using it
+class Resident : Object {
+    public string id;
+    public string device = "";
+    public Subprocess proc;
+    public Soup.Session session;
+    public string sock;
+    public uint active = 0;
+    public uint idle_source = 0;
+    public int64 used = 0;
+    public uint64 ram = 0;
+    public uint64 vram = 0;
+}
+
+// Runs models in llama-server (or OpenVINO) children on private Unix sockets, and unloads each after it has been idle.
+// The model is picked per request. Two models stay in memory together when they are small enough to fit beside each other
+// (a chat model and a completion model, so typing in Code does not unload the chat); otherwise a change of model waits
+// for running requests and then swaps.
 public class Runner : Object {
     public Catalog catalog { get; construct; }
     public Hardware hardware { get; construct; }
     public Store store { get; construct; }
     public string run_dir { get; construct; }
     public uint idle_seconds { get; set; default = 30; }
+    // How many models may be in memory together
+    public uint max_resident { get; set; default = 2; }
 
-    Subprocess? proc = null;
-    string? loaded_id = null;
-    string loaded_device = "";
+    GenericArray<Resident> residents = new GenericArray<Resident> ();
 
     // The model loaded or unloaded (the panel indicator follows this)
     public signal void changed ();
-    Soup.Session? session = null;
-    uint idle_source = 0;
-    uint active = 0;
     bool locked = false;
 
     public Runner (Catalog catalog, Hardware hardware, Store store, string run_dir) {
         Object (catalog: catalog, hardware: hardware, store: store, run_dir: run_dir);
         var idle = Environment.get_variable ("OCULUS_MODELS_IDLE_SECONDS");
         if (idle != null) idle_seconds = (uint) int.parse (idle);
+        var many = Environment.get_variable ("OCULUS_MODELS_MAX_RESIDENT");
+        if (many != null) max_resident = (uint) int.max (1, int.parse (many));
+    }
+
+    // The model used last (the panel indicator shows one)
+    Resident? newest () {
+        Resident? best = null;
+        foreach (var r in residents) {
+            if (best == null || r.used > best.used) best = r;
+        }
+        return best;
     }
 
     public string? loaded () {
-        return loaded_id;
+        var r = newest ();
+        return r != null ? r.id : null;
     }
 
-    // "gpu", "gpu-offload", "cpu" or "npu" for the loaded model; empty when none is loaded
+    // "gpu", "gpu-offload", "cpu" or "npu" for the model used last; empty when none is loaded
     public string device () {
-        return loaded_device;
+        var r = newest ();
+        return r != null ? r.device : "";
+    }
+
+    // Every model in memory
+    public string[] loaded_all () {
+        string[] ids = {};
+        foreach (var r in residents) ids += r.id;
+        return ids;
+    }
+
+    Resident? find (string id) {
+        foreach (var r in residents) {
+            if (r.id == id) return r;
+        }
+        return null;
     }
 
     // Picks the model for a request: the named one, or the only one installed.
@@ -50,48 +90,94 @@ public class Runner : Object {
         return ids.length == 1 ? ids[0] : null;
     }
 
-    // Returns the session to talk to the running server. Call release () when the request is done.
+    // What is left of this computer once the models in memory (except the ones named in skip) have their share
+    Hardware left_over (GenericArray<Resident> keep) {
+        var hw = new Hardware ();
+        hw.npu = hardware.npu;
+        hw.power = hardware.power;
+        uint64 ram = 0, vram = 0;
+        foreach (var r in keep) {
+            ram += r.ram;
+            vram += r.vram;
+        }
+        hw.ram_bytes = hardware.ram_bytes > ram ? hardware.ram_bytes - ram : 0;
+        foreach (var g in hardware.gpus) {
+            var gpu = new Gpu ();
+            gpu.name = g.name;
+            gpu.vendor = g.vendor;
+            gpu.vram_bytes = g.vram_bytes > vram ? g.vram_bytes - vram : 0;
+            hw.gpus.add (gpu);
+        }
+        return hw;
+    }
+
+    // Returns the session to talk to the running server. Call release (id) when the request is done.
     public async Soup.Session acquire (string id) throws Error {
         yield take_lock ();
         try {
             if (!store.is_installed (id)) throw new RunError.NOT_INSTALLED ("%s is not installed", id);
-            if (loaded_id != id) {
-                while (active > 0) {
-                    Timeout.add (100, acquire.callback);
-                    yield;
+            var r = find (id);
+            if (r == null) {
+                var m = catalog.find (id);
+                if (m == null) throw new RunError.NOT_IN_CATALOG ("%s is not in the catalog", id);
+                // Which of the models in memory can stay: all of them when this one still fits beside them
+                var keep = new GenericArray<Resident> ();
+                foreach (var other in residents) keep.add (other);
+                if (keep.length >= max_resident ||
+                    Fit.check (m, left_over (keep), catalog).placement != m_best_placement (m)) {
+                    keep = new GenericArray<Resident> ();
                 }
-                yield stop_server ();
-                yield start_server (id);
+                // The rest are stopped once nobody is using them
+                var stop = new GenericArray<Resident> ();
+                foreach (var other in residents) {
+                    bool kept = false;
+                    foreach (var k in keep) if (k == other) kept = true;
+                    if (!kept) stop.add (other);
+                }
+                foreach (var other in stop) {
+                    while (other.active > 0) {
+                        Timeout.add (100, acquire.callback);
+                        yield;
+                    }
+                    yield stop_server (other);
+                }
+                r = yield start_server (id);
             }
-            active++;
-            if (idle_source != 0) {
-                Source.remove (idle_source);
-                idle_source = 0;
+            r.active++;
+            r.used = GLib.get_monotonic_time ();
+            if (r.idle_source != 0) {
+                Source.remove (r.idle_source);
+                r.idle_source = 0;
             }
-            return session;
+            return r.session;
         } finally {
             give_lock ();
         }
     }
 
-    public void release () {
-        if (active > 0) active--;
-        if (active == 0 && proc != null) {
-            if (idle_source != 0) Source.remove (idle_source);
-            idle_source = Timeout.add_seconds (idle_seconds, () => {
-                idle_source = 0;
-                if (active == 0) stop_server.begin ();
+    // Where this model would run with the whole computer to itself
+    Placement m_best_placement (ModelInfo m) {
+        return Fit.check (m, hardware, catalog).placement;
+    }
+
+    public void release (string id) {
+        var r = find (id);
+        if (r == null) return;
+        if (r.active > 0) r.active--;
+        if (r.active == 0) {
+            if (r.idle_source != 0) Source.remove (r.idle_source);
+            r.idle_source = Timeout.add_seconds (idle_seconds, () => {
+                r.idle_source = 0;
+                if (r.active == 0) stop_server.begin (r);
                 return Source.REMOVE;
             });
         }
     }
 
     public async void shutdown () {
-        if (idle_source != 0) {
-            Source.remove (idle_source);
-            idle_source = 0;
-        }
-        yield stop_server ();
+        var all = new GenericArray<Resident> ();
+        foreach (var r in residents) all.add (r);
+        foreach (var r in all) yield stop_server (r);
     }
 
     async void take_lock () {
@@ -153,43 +239,47 @@ public class Runner : Object {
         return dir;
     }
 
-    async void start_server (string id) throws Error {
+    async Resident start_server (string id) throws Error {
         var m = catalog.find (id);
         if (m == null) throw new RunError.NOT_IN_CATALOG ("%s is not in the catalog", id);
-        var fit = Fit.check (m, hardware, catalog);
+        var beside = new GenericArray<Resident> ();
+        foreach (var other in residents) beside.add (other);
+        var free = left_over (beside);
+        var fit = Fit.check (m, free, catalog);
         string gpu_layers;
         switch (fit.placement) {
             case Placement.GPU: gpu_layers = "999"; break;
             case Placement.GPU_OFFLOAD: gpu_layers = "auto"; break;
             case Placement.CPU: gpu_layers = "0"; break;
             // llama.cpp runs on the GPU or CPU; a model laid out for OpenVINO is the one that runs on the NPU (see openvino_dir)
-            case Placement.NPU: gpu_layers = hardware.best_vram () >= m.vram_bytes ? "999" : "0"; break;
+            case Placement.NPU: gpu_layers = free.best_vram () >= m.vram_bytes ? "999" : "0"; break;
             default: throw new RunError.NO_PLACEMENT ("%s: %s", m.name, fit.reason);
         }
 
         var ov = openvino_dir (id);
         DirUtils.create_with_parents (run_dir, 0700);
-        var sock = Path.build_filename (run_dir, "llama.sock");
+        var sock = Path.build_filename (run_dir, "llama-%s.sock".printf (id));
         FileUtils.unlink (sock);
 
         var ctx = Environment.get_variable ("OCULUS_MODELS_CONTEXT") ?? "8192";
         var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_SILENCE);
+        Subprocess proc_new;
         if (ov != null) {
             // OpenVINO runs the NPU, the GPU or the CPU; a model laid out for it goes to the NPU when there is one
             var device = hardware.npu ? "NPU" : (fit.placement == Placement.CPU ? "CPU" : "GPU");
             var helper = Environment.get_variable ("OCULUS_MODELS_OPENVINO") ?? "oculus-models-openvino";
-            proc = launcher.spawnv ({ helper, "--model", ov, "--device", device, "--listen", sock, "--alias", id,
+            proc_new = launcher.spawnv ({ helper, "--model", ov, "--device", device, "--listen", sock, "--alias", id,
                                       "--context", Environment.get_variable ("OCULUS_MODELS_NPU_CONTEXT") ?? "4096" });
             if (device == "NPU") fit.placement = Placement.NPU;
         } else {
             var path = weights_path (id);
             var binary = Environment.get_variable ("OCULUS_MODELS_LLAMA_SERVER") ?? "llama-server";
-            proc = launcher.spawnv ({ binary, "-m", path, "--alias", id, "--host", sock, "--no-webui", "--jinja",
+            proc_new = launcher.spawnv ({ binary, "-m", path, "--alias", id, "--host", sock, "--no-webui", "--jinja",
                                       "-c", ctx, "-ngl", gpu_layers });
         }
 
         // get_if_exited () may only be asked once the child has exited, so watch for the exit instead
-        var child = proc;
+        var child = proc_new;
         bool exited = false;
         child.wait_async.begin (null, (obj, res) => {
             try { child.wait_async.end (res); } catch (Error e) {}
@@ -199,7 +289,6 @@ public class Runner : Object {
         var s = (Soup.Session) Object.new (typeof (Soup.Session), "remote-connectable", new UnixSocketAddress (sock), null);
         for (int i = 0; i < 1200; i++) {
             if (exited) {
-                proc = null;
                 throw new RunError.START_FAILED ("The model server for %s stopped while loading", m.name);
             }
             if (FileUtils.test (sock, FileTest.EXISTS)) {
@@ -207,11 +296,18 @@ public class Runner : Object {
                     var msg = new Soup.Message ("GET", "http://localhost/health");
                     yield s.send_and_read_async (msg, Priority.DEFAULT, null);
                     if (msg.status_code == 200) {
-                        session = s;
-                        loaded_id = id;
-                        loaded_device = fit.placement.to_string ();
+                        var r = new Resident ();
+                        r.id = id;
+                        r.proc = proc_new;
+                        r.session = s;
+                        r.sock = sock;
+                        r.device = fit.placement.to_string ();
+                        r.ram = m.ram_bytes;
+                        r.vram = (fit.placement == Placement.GPU || fit.placement == Placement.GPU_OFFLOAD) ? m.vram_bytes : 0;
+                        r.used = GLib.get_monotonic_time ();
+                        residents.add (r);
                         changed ();
-                        return;
+                        return r;
                     }
                 } catch (Error e) {
                     // Not accepting yet.
@@ -220,19 +316,18 @@ public class Runner : Object {
             Timeout.add (100, start_server.callback);
             yield;
         }
-        proc.force_exit ();
-        proc = null;
+        proc_new.force_exit ();
         throw new RunError.START_FAILED ("%s took too long to load", m.name);
     }
 
-    async void stop_server () {
-        if (proc == null) return;
-        var p = proc;
-        proc = null;
-        loaded_id = null;
-        loaded_device = "";
+    async void stop_server (Resident r) {
+        if (r.idle_source != 0) {
+            Source.remove (r.idle_source);
+            r.idle_source = 0;
+        }
+        residents.remove (r);
         changed ();
-        session = null;
+        var p = r.proc;
         p.send_signal (Posix.Signal.TERM);
         var timeout = Timeout.add_seconds (10, () => {
             p.force_exit ();
@@ -242,7 +337,7 @@ public class Runner : Object {
             yield p.wait_async ();
         } catch (Error e) {}
         Source.remove (timeout);
-        FileUtils.unlink (Path.build_filename (run_dir, "llama.sock"));
+        FileUtils.unlink (r.sock);
     }
 }
 

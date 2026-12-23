@@ -68,7 +68,7 @@ public class Proxy : Object {
             msg.get_response_body ().complete ();
             msg.unpause ();
         } finally {
-            runner.release ();
+            runner.release (id);
         }
     }
 

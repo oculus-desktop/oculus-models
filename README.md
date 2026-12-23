@@ -62,6 +62,12 @@ Tested with a stand-in `sd-server` (`tests/image-test.sh`): linking, the request
 unload and `GetLoaded`. **Not checked against the real server with a real model**: the answer's exact shape (`result.images[]`
 or `result.data[]` with `b64_json` is accepted), the recipe slot names for each model, and offloading. Video goes through `POST /oculus/v1/videos/generate` (`vid_gen`, WebM out), tested only against the stand-in.
 
+## Two models in memory
+Up to two models stay loaded together (`OCULUS_MODELS_MAX_RESIDENT`, default 2) when the second still runs in the same place
+as it would alone, given what the first leaves free (RAM, and VRAM for GPU placements). A chat model and the small completion
+model therefore no longer unload each other. Otherwise the old behaviour applies: wait for running requests, then swap. Each
+model has its own socket (`llama-<id>.sock`) and idle timer; `GetLoaded` names the one used last.
+
 ## The NPU (OpenVINO)
 A model whose artifact holds `openvino_model.xml` and its tokenizer files is run by `oculus-models-openvino` (a small Python
 server on OpenVINO GenAI, answering the same `/health` and chat/completions calls as llama-server on the same socket), on the
