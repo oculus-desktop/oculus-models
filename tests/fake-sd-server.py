@@ -48,6 +48,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             note("img_gen prompt=%s recipe=%s models=%s size=%sx%s steps=%s" % (
                 body.get("prompt"), body["model"]["recipe"], json.dumps(body["model"]["models"], sort_keys=True),
                 body.get("width"), body.get("height"), body.get("sample_params", {}).get("sample_steps")))
+            note("img_gen_init prompt=%s init=%s strength=%s" % (body.get("prompt"), "yes" if body.get("init_image") else "no", body.get("strength")))
             job = "job_bad" if "explode" in body.get("prompt", "") else "job_%d" % len(polls)
             self.send_json(202, {"id": job, "kind": "img_gen", "status": "queued", "poll_url": "/sdcpp/v1/jobs/" + job})
         else:

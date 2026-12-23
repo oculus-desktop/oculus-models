@@ -42,6 +42,14 @@ out=$(call GetLoaded); echo "$out" | grep -q "'pic'" || fail "GetLoaded: $out"
 out=$(gen '{"prompt":"again"}'); echo "$out" | grep -q '\[200\]' || fail "second picture: $out"
 [ "$(grep -c '^start' "$FAKE_LOG")" = 1 ] || fail "server restarted"
 
+# A picture that starts from another one passes it on, with how far it may move away; bad values are refused before a server is needed
+PNG1='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+out=$(gen "{\"prompt\":\"make it night\",\"init_image\":\"$PNG1\",\"strength\":0.5}"); echo "$out" | grep -q '\[200\]' || fail "image to image: $out"
+grep -q "img_gen_init prompt=make it night init=yes strength=0.5" "$FAKE_LOG" || fail "init image not passed on: $(cat $FAKE_LOG)"
+grep -q "img_gen_init prompt=again init=no strength=None" "$FAKE_LOG" || fail "a plain picture carried an init image"
+out=$(gen "{\"prompt\":\"x\",\"init_image\":\"$PNG1\",\"strength\":1.5}"); echo "$out" | grep -q '\[400\]' || fail "strength out of range not refused: $out"
+out=$(gen '{"prompt":"x","init_image":42}'); echo "$out" | grep -q '\[400\]' || fail "non-string init image not refused: $out"
+
 # A failed job is reported with its reason
 out=$(gen '{"prompt":"explode"}'); echo "$out" | grep -q '\[503\]' || fail "failed job status: $out"
 grep -q "out of memory" "$work/out.bin" || fail "no reason given: $(cat $work/out.bin)"

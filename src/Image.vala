@@ -22,6 +22,8 @@ public class Image : Object {
 
     public signal void changed ();
 
+    // base64 characters: 32 MiB of picture
+    const int MAX_INIT_IMAGE = 44739243;
     const string SLOT_ANNOTATION = "org.oculusdesktop.model.slot";
 
     Subprocess? proc = null;
@@ -57,10 +59,22 @@ public class Image : Object {
         return null;
     }
 
-    // request is the body of POST /oculus/v1/images/generate: prompt, optional width, height, seed, steps, model.
+    // request is the body of POST /oculus/v1/images/generate: prompt, optional width, height, seed, steps, model, and for a
+    // picture that starts from another one: init_image (base64 or a data URI of the picture) with strength (0 to 1: how far
+    // the result may move away from it).
     // The result is the picture (PNG) and its content type.
     public async Bytes generate (Json.Object request, out string content_type) throws Error {
         if (!request.has_member ("prompt")) throw new ImageError.BAD_REQUEST ("The request has no prompt.");
+        if (request.has_member ("init_image")) {
+            var init = request.get_member ("init_image");
+            if (init.get_value_type () != typeof (string) || init.get_string ().length > MAX_INIT_IMAGE) {
+                throw new ImageError.BAD_REQUEST ("init_image must be a picture, base64 encoded, of at most 32 MiB.");
+            }
+            if (request.has_member ("strength")) {
+                var strength = request.get_double_member ("strength");
+                if (strength < 0.0 || strength > 1.0) throw new ImageError.BAD_REQUEST ("strength must be between 0 and 1.");
+            }
+        }
         var id = resolve (request.has_member ("model") ? request.get_string_member ("model") : null);
         if (id == null) throw new ImageError.NO_MODEL ("No image model is installed.");
         if (!store.is_installed (id)) throw new ImageError.NOT_INSTALLED ("%s is not installed", id);
@@ -84,6 +98,10 @@ public class Image : Object {
             var job_request = new Json.Object ();
             foreach (var key in new string[] { "prompt", "negative_prompt", "width", "height", "seed" }) {
                 if (request.has_member (key)) job_request.set_member (key, request.get_member (key).copy ());
+            }
+            if (request.has_member ("init_image")) {
+                job_request.set_member ("init_image", request.get_member ("init_image").copy ());
+                if (request.has_member ("strength")) job_request.set_double_member ("strength", request.get_double_member ("strength"));
             }
             if (request.has_member ("steps")) {
                 var sample = new Json.Object ();
