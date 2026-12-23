@@ -1,0 +1,1 @@
+{"id":"msg_8","type":"message","role":"assistant","model":"claude-test","content":[{"type":"text","text":"Cut off"}],"stop_reason":"max_tokens","usage":{"input_tokens":3,"output_tokens":4}}

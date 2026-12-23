@@ -49,7 +49,10 @@ int main (string[] args) {
     var server = new Server (api, opt_socket ?? Server.default_socket_path ());
     var run_dir = Path.build_filename (Path.get_dirname (server.socket_path), "run");
     var runner = new Runner (catalog, hardware, store, run_dir);
+    var cloud = new Cloud (server.prefs, Environment.get_variable ("OCULUS_MODELS_PROVIDER_URLS"));
+    server.cloud = cloud;
     server.proxy = new Proxy (runner);
+    server.proxy.cloud = cloud;
     var music = new Music (catalog, hardware, store, run_dir);
     server.music = music;
     var images = new Image (catalog, hardware, store, run_dir);
@@ -63,7 +66,7 @@ int main (string[] args) {
     message ("Listening on %s", server.socket_path);
 
     var installer = new Installer (catalog, hardware, store);
-    var service = new Service (api, installer, store, runner, music, images);
+    var service = new Service (api, installer, store, runner, music, images, cloud);
     uint bus_id = 0;
     try {
         var bus = Bus.get_sync (BusType.SESSION);

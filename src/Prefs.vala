@@ -81,6 +81,71 @@ public class Prefs : Object {
         }
     }
 
+    // What an app may do with models that leave the computer: "ask" unless the person said "never"
+    public string policy_of (string app) {
+        return read ("cloud-policy", app) == "never" ? "never" : "ask";
+    }
+
+    // Whether the person agreed for good ("Don't ask again for this app") to an origin such as "cloud:anthropic"
+    public bool consented (string app, string origin) {
+        return origin in (read ("cloud-consent", app) ?? "").split (",");
+    }
+
+    // The master switch for every cloud provider (AI Settings, Providers)
+    public bool cloud_on () {
+        if (settings != null) return settings.get_boolean ("cloud-enabled");
+        try {
+            return file.get_boolean ("cloud", "enabled");
+        } catch (Error e) {
+            return true;
+        }
+    }
+
+    public string[] providers_on () {
+        if (settings != null) return settings.get_strv ("cloud-providers");
+        try {
+            return file.get_string_list ("cloud", "providers");
+        } catch (Error e) {
+            return new string[0];
+        }
+    }
+
+    public bool provider_on (string id) {
+        return id in providers_on ();
+    }
+
+    public void set_cloud_on (bool on) {
+        if (settings != null) {
+            settings.set_boolean ("cloud-enabled", on);
+        } else {
+            file.set_boolean ("cloud", "enabled", on);
+            save ();
+        }
+    }
+
+    public void set_provider_on (string id, bool on) {
+        string[] list = {};
+        foreach (var p in providers_on ()) {
+            if (p != id) list += p;
+        }
+        if (on) list += id;
+        if (settings != null) {
+            settings.set_strv ("cloud-providers", list);
+        } else {
+            file.set_string_list ("cloud", "providers", list);
+            save ();
+        }
+    }
+
+    void save () {
+        try {
+            DirUtils.create_with_parents (Path.get_dirname (path), 0700);
+            file.save_to_file (path);
+        } catch (Error e) {
+            warning ("Could not save %s: %s", path, e.message);
+        }
+    }
+
     string[] apps () {
         string[] ids = {};
         foreach (var group in new string[] { "app-models", "cloud-policy", "cloud-consent" }) {

@@ -1,0 +1,21 @@
+{
+  "model" : "claude-test",
+  "max_tokens" : 77,
+  "messages" : [
+    {
+      "role" : "user",
+      "content" : [
+        {
+          "type" : "text",
+          "text" : "hi"
+        },
+        {
+          "type" : "text",
+          "text" : "again"
+        }
+      ]
+    }
+  ],
+  "top_p" : 0.5,
+  "stream" : true
+}

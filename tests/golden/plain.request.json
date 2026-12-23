@@ -1,0 +1,1 @@
+{"model":"x","messages":[{"role":"user","content":"hi"},{"role":"user","content":"again"}],"tools":[{"type":"function","function":{"name":"t"}}],"tool_choice":"none","stream":true,"max_completion_tokens":77,"top_p":0.5}

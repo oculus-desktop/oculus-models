@@ -1,0 +1,21 @@
+{
+  "id" : "msg_8",
+  "object" : "chat.completion",
+  "created" : 1700000000,
+  "model" : "claude-test",
+  "choices" : [
+    {
+      "index" : 0,
+      "message" : {
+        "role" : "assistant",
+        "content" : "Cut off"
+      },
+      "finish_reason" : "length"
+    }
+  ],
+  "usage" : {
+    "prompt_tokens" : 3,
+    "completion_tokens" : 4,
+    "total_tokens" : 7
+  }
+}

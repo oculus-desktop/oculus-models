@@ -1,0 +1,1 @@
+{"id":"msg_9","type":"message","role":"assistant","model":"claude-test","content":[{"type":"text","text":"Let me look."},{"type":"tool_use","id":"toolu_9","name":"mail_search","input":{"q":"invoice"}}],"stop_reason":"tool_use","usage":{"input_tokens":20,"output_tokens":8}}

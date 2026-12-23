@@ -17,6 +17,7 @@ deps = [
     dependency('gio-unix-2.0'),
     dependency('json-glib-1.0', version: '>=1.6'),
     dependency('libsoup-3.0', version: '>=3.0'),
+    dependency('libsecret-1'),
     meson.get_compiler('vala').find_library('posix'),
 ]
 

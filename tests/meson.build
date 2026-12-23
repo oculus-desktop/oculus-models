@@ -66,3 +66,19 @@ test(
     args: [files('prefs-test.sh'), daemon, meson.current_source_dir()],
     timeout: 60,
 )
+
+if dbus_run_session.found()
+    test(
+        'cloud',
+        dbus_run_session,
+        args: ['--', find_program('python3'), files('cloud-test.py'), daemon, meson.current_source_dir()],
+        timeout: 120,
+    )
+endif
+
+translate_test = executable(
+    'translate-test',
+    files(meson.project_source_root() / 'src' / 'Provider.vala', meson.project_source_root() / 'src' / 'Anthropic.vala', 'TranslateTest.vala'),
+    dependencies: deps,
+)
+test('translate', translate_test, args: [meson.current_source_dir() / 'golden'])

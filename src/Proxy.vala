@@ -5,6 +5,7 @@ namespace OculusModels {
 // the client as they are. The one check: a model the catalog says cannot call tools is refused a request that has them.
 public class Proxy : Object {
     public Runner runner { get; construct; }
+    public Cloud? cloud { get; set; default = null; }
 
     public Proxy (Runner runner) {
         Object (runner: runner);
@@ -19,15 +20,29 @@ public class Proxy : Object {
         var bytes = request_body.flatten ();
 
         string? requested = null;
+        Json.Object? whole = null;
         bool wants_tools = false;
         try {
             var parser = new Json.Parser ();
             parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
             var o = parser.get_root ().get_object ();
+            whole = o;
             if (o.has_member ("model")) requested = o.get_string_member ("model");
             wants_tools = o.has_member ("tools") && !o.get_null_member ("tools") && o.get_array_member ("tools").get_length () > 0;
         } catch (Error e) {
             fail (msg, 400, "The request body is not valid JSON.", "invalid_request_error");
+            return;
+        }
+
+        // A model named "<provider>:<id>" is a cloud model: the cloud checks decide, nothing else runs it
+        string cloud_model = "";
+        Provider? provider = null;
+        if (cloud != null && requested != null) provider = cloud.owner (requested, out cloud_model);
+        if (provider != null && path == "/v1/chat/completions") {
+            var headers = msg.get_request_headers ();
+            var flag = headers.get_one ("X-Oculus-Private");
+            yield cloud.chat (msg, provider, cloud_model, whole, Server.caller_app (msg),
+                              flag == "1" || flag == "true", headers.get_one ("X-Oculus-Consent") == "yes");
             return;
         }
 

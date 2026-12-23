@@ -9,6 +9,7 @@ public class Server : Object {
     public Music? music { get; set; default = null; }
     public Image? images { get; set; default = null; }
     public Prefs prefs { get; set; default = new Prefs (); }
+    public Cloud? cloud { get; set; default = null; }
 
     Soup.Server soup = (Soup.Server) Object.new (typeof (Soup.Server));
     SocketService service = new SocketService ();
@@ -61,6 +62,21 @@ public class Server : Object {
         return name.has_prefix ("oculus-peer:") ? int.parse (name.substring (12)) : 0;
     }
 
+    // Who is asking: a Flatpak's own app ID (the service reads it from the socket's peer, so it cannot be claimed), else the
+    // app ID a native app names in X-Oculus-App, else "" (unknown, which gets the default policy)
+    public static string caller_app (Soup.ServerMessage msg) {
+        var pid = peer_pid (msg);
+        var sandbox = pid > 0 ? Prefs.flatpak_app (pid) : "";
+        if (sandbox != null) return sandbox;
+        var named = msg.get_request_headers ().get_one ("X-Oculus-App") ?? "";
+        if (named.length == 0 || named.length > 128) return "";
+        for (int i = 0; i < named.length; i++) {
+            var c = named[i];
+            if (!(c.isalnum () || c == '.' || c == '-' || c == '_')) return "";
+        }
+        return named;
+    }
+
     public void stop () {
         service.stop ();
         FileUtils.unlink (socket_path);
@@ -101,10 +117,38 @@ public class Server : Object {
             generate_image.begin (msg, true);
             return;
         }
+        if (cloud != null && msg.get_method () == "GET" && path == "/oculus/v1/models") {
+            msg.pause ();
+            list_models.begin (msg);
+            return;
+        }
         string body;
         var status = api.handle (msg.get_method (), path, out body);
         msg.set_status (status, null);
         msg.set_response ("application/json", Soup.MemoryUse.COPY, body.data);
+    }
+
+    // The local models, then the cloud ones from providers that are on and have a key
+    async void list_models (Soup.ServerMessage msg) {
+        string body;
+        api.handle ("GET", "/oculus/v1/models", out body);
+        try {
+            var parser = new Json.Parser ();
+            parser.load_from_data (body);
+            var b = new Json.Builder ();
+            b.begin_object ().set_member_name ("models").begin_array ();
+            parser.get_root ().get_object ().get_array_member ("models").foreach_element ((a, i, n) => { b.add_value (n.copy ()); });
+            yield cloud.add_models (b, caller_app (msg));
+            b.end_array ().end_object ();
+            var gen = new Json.Generator ();
+            gen.root = b.get_root ();
+            body = gen.to_data (null);
+        } catch (Error e) {
+            // Keep the local list
+        }
+        msg.set_status (200, null);
+        msg.set_response ("application/json", Soup.MemoryUse.COPY, body.data);
+        msg.unpause ();
     }
 
     void handle_prefs (Soup.ServerMessage msg, HashTable<string, string>? query) {

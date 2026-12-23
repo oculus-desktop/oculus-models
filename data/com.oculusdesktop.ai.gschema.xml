@@ -21,6 +21,16 @@
       <summary>What an app may do with models that leave this computer, from its app ID</summary>
       <description>"ask" (the default) shows what would leave the computer before an app first uses such a model, "never" keeps the app to models on this computer. An app with no entry asks.</description>
     </key>
+    <key name="cloud-enabled" type="b">
+      <default>true</default>
+      <summary>The master switch for cloud AI providers</summary>
+      <description>When off, no request goes to any cloud provider and no cloud model is listed, whatever each provider's own switch says.</description>
+    </key>
+    <key name="cloud-providers" type="as">
+      <default>[]</default>
+      <summary>The cloud AI providers that are turned on</summary>
+      <description>Provider ids ("anthropic", "openai", "gemini", "xai"). A provider also needs a key saved in the keyring, and on a supervised account a parent's yes (Family, "cloud").</description>
+    </key>
     <key name="cloud-consent" type="a{ss}">
       <default>{}</default>
       <summary>The models that leave this computer which an app was allowed to use for good, from its app ID</summary>

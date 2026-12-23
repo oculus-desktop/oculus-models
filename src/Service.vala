@@ -9,12 +9,14 @@ public class Service : Object {
     Runner runner;
     Music music;
     Image images;
+    Cloud cloud;
 
     public signal void install_state (string id, string state, string message);
     // The model loaded in memory changed: its id and the device it runs on, both empty when nothing is loaded
     public signal void loaded_changed (string id, string device);
 
-    public Service (Api api, Installer installer, Store store, Runner runner, Music music, Image images) {
+    public Service (Api api, Installer installer, Store store, Runner runner, Music music, Image images, Cloud cloud) {
+        this.cloud = cloud;
         this.runner = runner;
         this.music = music;
         runner.changed.connect (announce_loaded);
@@ -113,6 +115,95 @@ public class Service : Object {
             installer.remove (id);
         } catch (Error e) {
             throw new DBusError.FAILED ("%s", e.message);
+        }
+    }
+
+    // ---- cloud providers (AI Settings only) ----
+
+    // Programs that may save or clear a key: the settings app that hosts AI Settings. A Flatpak reaches the bus through
+    // xdg-dbus-proxy, which is not in the list, so a sandboxed app is refused. OCULUS_MODELS_KEY_CALLERS (comma separated
+    // program names) replaces the list in tests.
+    async void require_settings (BusName sender) throws DBusError {
+        if (!Enabled.service ()) {
+            throw new DBusError.ACCESS_DENIED ("AI is turned off. Turn it on in AI Settings.");
+        }
+        string exe = "";
+        try {
+            var bus = yield Bus.get (BusType.SESSION);
+            var r = yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                                    "GetConnectionUnixProcessID", new Variant ("(s)", (string) sender), new VariantType ("(u)"),
+                                    DBusCallFlags.NONE, 5000);
+            uint pid;
+            r.get ("(u)", out pid);
+            exe = Path.get_basename (FileUtils.read_link ("/proc/%u/exe".printf (pid)));
+        } catch (GLib.Error e) {
+            throw new DBusError.ACCESS_DENIED ("Could not tell who is asking.");
+        }
+        var listed = Environment.get_variable ("OCULUS_MODELS_KEY_CALLERS") ?? "io.elementary.settings,switchboard,oculus-settings-ai";
+        if (!(exe in listed.split (","))) {
+            throw new DBusError.ACCESS_DENIED ("Only AI Settings can change provider keys.");
+        }
+    }
+
+    // {"enabled", "allowed", "providers": [{id, name, monogram, has_key, on}]}: never a key. Empty when AI is off.
+    public async string get_providers () throws DBusError, IOError {
+        if (!Enabled.service ()) return "{}";
+        return yield cloud.status_json ();
+    }
+
+    public async void set_provider_key (string provider, string key, BusName sender) throws DBusError, IOError {
+        yield require_settings (sender);
+        var p = cloud.find (provider);
+        if (p == null) throw new DBusError.INVALID_ARGS ("No such provider.");
+        if (!Secrets.plausible (key)) throw new DBusError.INVALID_ARGS ("That does not look like an API key.");
+        try {
+            yield Secrets.save (provider, key, p.name);
+        } catch (GLib.Error e) {
+            throw new DBusError.FAILED ("The keyring could not save the key.");
+        }
+        cloud.forget_models (provider);
+    }
+
+    public async void clear_provider_key (string provider, BusName sender) throws DBusError, IOError {
+        yield require_settings (sender);
+        if (cloud.find (provider) == null) throw new DBusError.INVALID_ARGS ("No such provider.");
+        try {
+            yield Secrets.remove (provider);
+        } catch (GLib.Error e) {
+            throw new DBusError.FAILED ("The keyring could not remove the key.");
+        }
+        cloud.forget_models (provider);
+    }
+
+    public async void set_provider_enabled (string provider, bool on, BusName sender) throws DBusError, IOError {
+        yield require_settings (sender);
+        if (cloud.find (provider) == null) throw new DBusError.INVALID_ARGS ("No such provider.");
+        if (on && !Enabled.permits ("cloud")) {
+            ask_parent_cloud.begin ();
+            throw new DBusError.ACCESS_DENIED ("A parent has to allow cloud providers. A request has been sent.");
+        }
+        cloud.prefs.set_provider_on (provider, on);
+    }
+
+    public async void set_cloud_enabled (bool on, BusName sender) throws DBusError, IOError {
+        yield require_settings (sender);
+        cloud.prefs.set_cloud_on (on);
+    }
+
+    // Lists the provider's models with the saved key: {"ok", "models", "message"}
+    public async string test_provider (string provider, BusName sender) throws DBusError, IOError {
+        yield require_settings (sender);
+        if (!Enabled.permits ("cloud")) throw new DBusError.ACCESS_DENIED ("A parent has not allowed cloud providers.");
+        return yield cloud.test (provider);
+    }
+
+    async void ask_parent_cloud () {
+        try {
+            var bus = yield Bus.get (BusType.SYSTEM);
+            yield bus.call ("com.oculusdesktop.Family1", "/com/oculusdesktop/Family1", "com.oculusdesktop.Family1",
+                            "AskAi", new Variant ("(s)", "cloud"), null, DBusCallFlags.NONE, 5000);
+        } catch (GLib.Error e) {
+            debug ("No request sent: %s", e.message);
         }
     }
 }
