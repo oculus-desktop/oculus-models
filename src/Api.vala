@@ -91,6 +91,13 @@ public class Api : Object {
             b.set_member_name ("id").add_string_value (m.id);
             b.set_member_name ("name").add_string_value (m.name);
             b.set_member_name ("kind").add_string_value (m.kind);
+            if (m.fim_prefix != "") {
+                b.set_member_name ("fim").begin_object ();
+                b.set_member_name ("prefix").add_string_value (m.fim_prefix);
+                b.set_member_name ("suffix").add_string_value (m.fim_suffix);
+                b.set_member_name ("middle").add_string_value (m.fim_middle);
+                b.end_object ();
+            }
             b.set_member_name ("download_bytes").add_int_value ((int64) m.download_bytes);
             b.set_member_name ("licence").add_string_value (m.licence);
             b.set_member_name ("redistributable").add_string_value (m.redistributable);
