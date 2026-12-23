@@ -5,6 +5,8 @@ errordomain InstallError {
     DOES_NOT_FIT,
     NO_MIRROR,
     BUSY,
+    ALREADY_INSTALLED,
+    NOT_INSTALLED,
     COPY_FAILED
 }
 
@@ -30,9 +32,47 @@ public class Installer : Object {
         return "%s%s:%s".printf (source_prefix, m.id, tag);
     }
 
-    public async void install (string id) throws Error {
+    // The manifest digest the mirror serves now for a model, without downloading any weights
+    public async string? mirror_digest (ModelInfo m) {
+        try {
+            var proc = new Subprocess (SubprocessFlags.STDOUT_PIPE | SubprocessFlags.STDERR_SILENCE,
+                                       "skopeo", "inspect", "--raw", reference (m));
+            string? raw;
+            yield proc.communicate_utf8_async (null, null, out raw, null);
+            if (!proc.get_successful () || raw == null || raw == "") return null;
+            return Checksum.compute_for_data (ChecksumType.SHA256, raw.data);
+        } catch (Error e) {
+            return null;
+        }
+    }
+
+    // The installed models whose mirror copy has changed since they were installed. A model is never replaced by this:
+    // an update only happens when a person asks for it (update ()). Offline or unreachable models are left out.
+    public async string[] updates_available () {
+        string[] ids = {};
+        foreach (var id in store.installed ()) {
+            var m = catalog.find (id);
+            var have = store.installed_digest (id);
+            if (m == null || have == null || m.redistributable != "yes") continue;
+            var now = yield mirror_digest (m);
+            if (now != null && now != have) ids += id;
+        }
+        return ids;
+    }
+
+    // Replaces an installed model with the mirror's newer copy. The new copy is downloaded beside the old one first,
+    // so a failed download leaves the old model as it was.
+    public async void update (string id) throws Error {
+        if (!store.is_installed (id)) throw new InstallError.NOT_INSTALLED ("%s is not installed", id);
+        yield install (id, true);
+    }
+
+    public async void install (string id, bool replace = false) throws Error {
         var m = catalog.find (id);
         if (m == null) throw new InstallError.UNKNOWN_MODEL ("Unknown model: %s", id);
+        if (!replace && store.is_installed (id)) {
+            throw new InstallError.ALREADY_INSTALLED ("%s is already installed; use Update to get a newer copy", m.name);
+        }
         if (Fit.check (m, hardware, catalog).placement == Placement.NONE) {
             throw new InstallError.DOES_NOT_FIT ("%s does not fit this PC", m.name);
         }

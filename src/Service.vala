@@ -71,6 +71,23 @@ public class Service : Object {
         }
     }
 
+    // The installed models the mirror has a newer copy of. Only reports; nothing is downloaded or replaced.
+    public async string[] check_updates () throws DBusError, IOError {
+        return yield installer.updates_available ();
+    }
+
+    // Replaces an installed model with the mirror's newer copy; called only when a person chose to update.
+    public async void update (string id) throws DBusError, IOError {
+        if (!Enabled.get ()) {
+            throw new DBusError.ACCESS_DENIED ("AI is turned off. Turn it on in AI Settings.");
+        }
+        try {
+            yield installer.update (id);
+        } catch (Error e) {
+            throw new DBusError.FAILED ("%s", e.message);
+        }
+    }
+
     public void remove (string id) throws DBusError, IOError {
         try {
             installer.remove (id);

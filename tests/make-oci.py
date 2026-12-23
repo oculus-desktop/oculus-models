@@ -21,7 +21,8 @@ if len(sys.argv) > 3 and sys.argv[3] == "openvino":
         layer["annotations"] = {"org.opencontainers.image.title": name}
         layers.append(layer)
 else:
-    layers = [blob(b"not really weights\n" * 100, "application/vnd.oculus.model.weights.v1")]
+    body = b"newer weights\n" if len(sys.argv) > 3 and sys.argv[3] == "v2" else b"not really weights\n"
+    layers = [blob(body * 100, "application/vnd.oculus.model.weights.v1")]
 manifest = {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.manifest.v1+json",
             "config": config, "layers": layers}
 m = blob(json.dumps(manifest).encode(), "application/vnd.oci.image.manifest.v1+json")

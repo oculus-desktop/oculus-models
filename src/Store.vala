@@ -34,6 +34,18 @@ public class Store : Object {
         FileUtils.remove (path);
     }
 
+    // The manifest digest recorded when the model was installed
+    public string? installed_digest (string id) {
+        try {
+            var parser = new Json.Parser ();
+            parser.load_from_file (Path.build_filename (root, id, "installed.json"));
+            var o = parser.get_root ().get_object ();
+            return o.has_member ("manifest_sha256") ? o.get_string_member ("manifest_sha256") : null;
+        } catch (Error e) {
+            return null;
+        }
+    }
+
     public string[] installed () {
         string[] ids = {};
         try {
