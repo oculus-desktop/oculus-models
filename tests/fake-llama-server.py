@@ -3,15 +3,22 @@
 import http.server, json, os, signal, socketserver, sys
 
 args = sys.argv[1:]
-sock = args[args.index("--host") + 1]
-model = os.path.basename(args[args.index("-m") + 1]); assert "--alias" in args
+openvino = "--listen" in args   # started as oculus-models-openvino, not llama-server
+sock = args[args.index("--listen" if openvino else "--host") + 1]
+model = os.path.basename(args[args.index("--model" if openvino else "-m") + 1]); assert "--alias" in args
 log = os.environ["FAKE_LOG"]
 
 def note(text):
     with open(log, "a") as f:
         f.write(text + "\n")
 
-note("start model=%s ngl=%s" % (model[:8], args[args.index("-ngl") + 1]))
+if openvino:
+    folder = args[args.index("--model") + 1]
+    files = sorted(os.listdir(folder))
+    assert "openvino_model.xml" in files and os.path.exists(os.path.join(folder, "openvino_model.bin")), files
+    note("start openvino=%s device=%s files=%d" % (args[args.index("--alias") + 1], args[args.index("--device") + 1], len(files)))
+else:
+    note("start model=%s ngl=%s" % (model[:8], args[args.index("-ngl") + 1]))
 
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"

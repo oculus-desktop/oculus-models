@@ -120,6 +120,39 @@ public class Runner : Object {
         throw new RunError.NO_WEIGHTS ("%s has no weights", id);
     }
 
+    // An OpenVINO model is an artifact of files named as OpenVINO expects (openvino_model.xml, the tokenizer, and so on),
+    // not one GGUF. Link them under their own names in a folder beside the store's blobs and return it; null for a GGUF model.
+    string? openvino_dir (string id) throws Error {
+        var oci = Path.build_filename (store.path_of (id), "oci");
+        var parser = new Json.Parser ();
+        parser.load_from_file (Path.build_filename (oci, "manifest.json"));
+        var layers = parser.get_root ().get_object ().get_array_member ("layers");
+        bool found = false;
+        foreach (var node in layers.get_elements ()) {
+            var layer = node.get_object ();
+            if (layer.has_member ("annotations") &&
+                layer.get_object_member ("annotations").get_string_member_with_default ("org.opencontainers.image.title", "") == "openvino_model.xml") {
+                found = true;
+            }
+        }
+        if (!found) return null;
+        var dir = Path.build_filename (store.path_of (id), "openvino");
+        Store.remove_tree (dir);
+        DirUtils.create_with_parents (dir, 0700);
+        foreach (var node in layers.get_elements ()) {
+            var layer = node.get_object ();
+            if (!layer.has_member ("annotations")) continue;
+            var title = layer.get_object_member ("annotations").get_string_member_with_default ("org.opencontainers.image.title", "");
+            if (title == "") continue;
+            var digest = layer.get_string_member ("digest");
+            if (FileUtils.symlink (Path.build_filename ("..", "oci", digest.substring (digest.index_of (":") + 1)),
+                                   Path.build_filename (dir, Path.get_basename (title))) != 0) {
+                throw new RunError.START_FAILED ("Could not link %s", title);
+            }
+        }
+        return dir;
+    }
+
     async void start_server (string id) throws Error {
         var m = catalog.find (id);
         if (m == null) throw new RunError.NOT_IN_CATALOG ("%s is not in the catalog", id);
@@ -129,21 +162,31 @@ public class Runner : Object {
             case Placement.GPU: gpu_layers = "999"; break;
             case Placement.GPU_OFFLOAD: gpu_layers = "auto"; break;
             case Placement.CPU: gpu_layers = "0"; break;
-            // llama.cpp runs on the GPU or CPU; the NPU runs through OpenVINO, which is not built here yet.
+            // llama.cpp runs on the GPU or CPU; a model laid out for OpenVINO is the one that runs on the NPU (see openvino_dir)
             case Placement.NPU: gpu_layers = hardware.best_vram () >= m.vram_bytes ? "999" : "0"; break;
             default: throw new RunError.NO_PLACEMENT ("%s: %s", m.name, fit.reason);
         }
 
-        var path = weights_path (id);
+        var ov = openvino_dir (id);
         DirUtils.create_with_parents (run_dir, 0700);
         var sock = Path.build_filename (run_dir, "llama.sock");
         FileUtils.unlink (sock);
 
-        var binary = Environment.get_variable ("OCULUS_MODELS_LLAMA_SERVER") ?? "llama-server";
         var ctx = Environment.get_variable ("OCULUS_MODELS_CONTEXT") ?? "8192";
         var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_SILENCE);
-        proc = launcher.spawnv ({ binary, "-m", path, "--alias", id, "--host", sock, "--no-webui", "--jinja",
-                                  "-c", ctx, "-ngl", gpu_layers });
+        if (ov != null) {
+            // OpenVINO runs the NPU, the GPU or the CPU; a model laid out for it goes to the NPU when there is one
+            var device = hardware.npu ? "NPU" : (fit.placement == Placement.CPU ? "CPU" : "GPU");
+            var helper = Environment.get_variable ("OCULUS_MODELS_OPENVINO") ?? "oculus-models-openvino";
+            proc = launcher.spawnv ({ helper, "--model", ov, "--device", device, "--listen", sock, "--alias", id,
+                                      "--context", Environment.get_variable ("OCULUS_MODELS_NPU_CONTEXT") ?? "4096" });
+            if (device == "NPU") fit.placement = Placement.NPU;
+        } else {
+            var path = weights_path (id);
+            var binary = Environment.get_variable ("OCULUS_MODELS_LLAMA_SERVER") ?? "llama-server";
+            proc = launcher.spawnv ({ binary, "-m", path, "--alias", id, "--host", sock, "--no-webui", "--jinja",
+                                      "-c", ctx, "-ngl", gpu_layers });
+        }
 
         // get_if_exited () may only be asked once the child has exited, so watch for the exit instead
         var child = proc;

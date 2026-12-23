@@ -13,9 +13,17 @@ def blob(data, media):
     return {"mediaType": media, "digest": "sha256:" + d, "size": len(data)}
 
 config = blob(b"{}", "application/vnd.oci.empty.v1+json")
-weights = blob(b"not really weights\n" * 100, "application/vnd.oculus.model.weights.v1")
+if len(sys.argv) > 3 and sys.argv[3] == "openvino":
+    # an OpenVINO model is several named files, not one GGUF
+    layers = []
+    for name in ("openvino_model.xml", "openvino_model.bin", "openvino_tokenizer.xml"):
+        layer = blob(("not really " + name + "\n").encode() * 10, "application/vnd.oculus.model.weights.v1")
+        layer["annotations"] = {"org.opencontainers.image.title": name}
+        layers.append(layer)
+else:
+    layers = [blob(b"not really weights\n" * 100, "application/vnd.oculus.model.weights.v1")]
 manifest = {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.manifest.v1+json",
-            "config": config, "layers": [weights]}
+            "config": config, "layers": layers}
 m = blob(json.dumps(manifest).encode(), "application/vnd.oci.image.manifest.v1+json")
 m["annotations"] = {"org.opencontainers.image.ref.name": tag}
 with open(os.path.join(root, "oci-layout"), "w") as f:

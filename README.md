@@ -62,10 +62,17 @@ Tested with a stand-in `sd-server` (`tests/image-test.sh`): linking, the request
 unload and `GetLoaded`. **Not checked against the real server with a real model**: the answer's exact shape (`result.images[]`
 or `result.data[]` with `b64_json` is accepted), the recipe slot names for each model, and offloading. Video goes through `POST /oculus/v1/videos/generate` (`vid_gen`, WebM out), tested only against the stand-in.
 
+## The NPU (OpenVINO)
+A model whose artifact holds `openvino_model.xml` and its tokenizer files is run by `oculus-models-openvino` (a small Python
+server on OpenVINO GenAI, answering the same `/health` and chat/completions calls as llama-server on the same socket), on the
+NPU when there is one, else the GPU or CPU. Checked with the real NPU (Intel AI Boost) and `OpenVINO/Qwen3-8B-int4-cw-ov`, through the daemon:
+chat and streaming work; about 10 s to the first token whatever the prompt length up to 1024 tokens (the NPU prefills in fixed 1024-token
+chunks), then about 6 tokens a second. That suits short background jobs, not conversation. It runs on the host only: the toolbox's NPU driver
+cannot compile the model. A model that is not an OpenVINO layout still goes to llama.cpp, whatever the placement.
+
 ## Not built yet
 The mirror itself (nothing is published to ghcr yet, and no catalog entry is marked redistributable), signature
-checks on pulled artifacts, download progress, the NPU through OpenVINO GenAI (an NPU placement falls back to the GPU or
-CPU in llama.cpp for now), embeddings, Ollama-style chat routes, AI Settings and the panel
+checks on pulled artifacts, download progress, embeddings, Ollama-style chat routes, AI Settings and the panel
 indicator. Runs are tested with a stand-in `llama-server`; the real one has only been checked to start with these
 flags and to fail cleanly on bad weights, not to answer with a real model.
 

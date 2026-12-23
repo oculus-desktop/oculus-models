@@ -7,10 +7,11 @@ for tool in skopeo gdbus curl python3; do command -v $tool >/dev/null || { echo 
 
 work=$(mktemp -d); trap 'kill $pid 2>/dev/null; rm -rf "$work"' EXIT
 for m in tiny tiny2; do python3 -I "$here/make-oci.py" "$work/src/$m" stable || exit 1; done
+python3 -I "$here/make-oci.py" "$work/src/npu-tiny" stable openvino || exit 1
 export FAKE_LOG="$work/fake.log"
 chmod +x "$here/fake-llama-server.py"
 
-OCULUS_MODELS_LLAMA_SERVER="$here/fake-llama-server.py" OCULUS_MODELS_IDLE_SECONDS=2 \
+OCULUS_MODELS_LLAMA_SERVER="$here/fake-llama-server.py" OCULUS_MODELS_OPENVINO="$here/fake-llama-server.py" OCULUS_MODELS_IDLE_SECONDS=2 \
 OCULUS_MODELS_SOURCE_PREFIX="oci:$work/src/" "$daemon" --catalog "$here/test-catalog.json" \
     --socket "$work/run/api.sock" --store "$work/store" 2>"$work/log" &
 pid=$!
@@ -63,7 +64,19 @@ echo "$out" | grep -q "'', ''" || fail "GetLoaded still names a model after the 
 out=$(chat '{"model":"tiny","messages":[{"role":"user","content":"again"}]}')
 echo "$out" | grep -q 'echo:again' || fail "reload after unload failed: $out"
 
+# A model laid out for OpenVINO goes to the OpenVINO helper (on the NPU when this computer has one), with its files
+# linked under their own names
+call Install npu-tiny >/dev/null || fail "install npu-tiny"
+out=$(chat '{"model":"npu-tiny","messages":[{"role":"user","content":"ov"}]}')
+echo "$out" | grep -q 'echo:ov' || fail "openvino model failed: $out"
+grep -Eq "^start openvino=npu-tiny device=(NPU|CPU|GPU) files=3" "$FAKE_LOG" || fail "openvino helper not started: $(cat "$FAKE_LOG")"
+if [ -e /dev/accel ] && [ -n "$(ls -A /dev/accel 2>/dev/null)" ]; then
+    grep -q "device=NPU" "$FAKE_LOG" || fail "NPU not used though this computer has one"
+    out=$(call GetLoaded); echo "$out" | grep -q "'npu'" || fail "GetLoaded does not say npu: $out"
+fi
+sleep 4
+
 # Quitting stops the model server too
 kill $pid; wait $pid 2>/dev/null
-[ "$(grep -c '^stop' "$FAKE_LOG")" = 3 ] || fail "model server left running at exit: $(cat "$FAKE_LOG")"
+[ "$(grep -c '^stop' "$FAKE_LOG")" = "$(grep -c '^start' "$FAKE_LOG")" ] || fail "model server left running at exit: $(cat "$FAKE_LOG")"
 echo "run test passed"
