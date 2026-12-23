@@ -11,5 +11,20 @@
       <summary>What each app's AI tools may do</summary>
       <description>Maps "app id|permission" (for example "com.oculusdesktop.Mail|mail.write") to "allow", "ask" or "never" (AI Settings, Tools). Anything not listed uses the default: tools that read or draft run, tools that change something ask first.</description>
     </key>
+    <key name="app-models" type="a{ss}">
+      <default>{}</default>
+      <summary>The model each app asks, from its app ID</summary>
+      <description>Set by the model switcher in an app's Ask panel. An app with no entry uses the first model that fits.</description>
+    </key>
+    <key name="cloud-policy" type="a{ss}">
+      <default>{}</default>
+      <summary>What an app may do with models that leave this computer, from its app ID</summary>
+      <description>"ask" (the default) shows what would leave the computer before an app first uses such a model, "never" keeps the app to models on this computer. An app with no entry asks.</description>
+    </key>
+    <key name="cloud-consent" type="a{ss}">
+      <default>{}</default>
+      <summary>The models that leave this computer which an app was allowed to use for good, from its app ID</summary>
+      <description>Comma separated origins ("cloud:anthropic", "paired:Workshop PC") the person agreed to with "Don't ask again for this app".</description>
+    </key>
   </schema>
 </schemalist>
