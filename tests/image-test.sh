@@ -36,6 +36,8 @@ grep -q "img_gen prompt=a red barn recipe=pic-recipe" "$FAKE_LOG" || fail "reque
 grep -q 'models={"diffusion_model": "diffusion_models/pic-diffusion.gguf", "llm": "text_encoders/pic-encoder.gguf", "vae": "vae/pic-vae.safetensors"} size=512x256 steps=4' "$FAKE_LOG" || fail "files or size wrong: $(cat $FAKE_LOG)"
 grep -q "start bin=fake-sd-server.py files=.*diffusion_models/pic-diffusion.gguf,.*text_encoders/pic-encoder.gguf,.*vae/pic-vae.safetensors" "$FAKE_LOG" || fail "files not linked in category folders"
 
+grep -q "^ESCAPE" "$FAKE_LOG" && fail "a model file is linked from outside the model directory: $(grep ESCAPE $FAKE_LOG)"
+
 # The panel indicator sees it
 out=$(call GetLoaded); echo "$out" | grep -q "'pic'" || fail "GetLoaded: $out"
 

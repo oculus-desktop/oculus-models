@@ -238,14 +238,17 @@ public class Image : Object {
         }
     }
 
-    // sd-server looks for files in category folders. The store keeps them under digest names, so link each layer under
-    // its category and remember which file fills which slot.
+    // sd-server looks for files in category folders under its model directory, and refuses a link that leads outside that
+    // directory. The store keeps the files under digest names in <model>/oci, so the model's own folder is the model
+    // directory: each layer is linked under its category with a relative link into oci, and the slot remembers which file
+    // fills which slot. Only the category folders are rebuilt each time; the stored files are never touched.
     string models_dir (string id) throws Error {
-        var dir = Path.build_filename (run_dir, "image-" + id);
-        Store.remove_tree (dir);
-        DirUtils.create_with_parents (dir, 0700);
+        var dir = store.path_of (id);
+        foreach (var category in new string[] { "diffusion_models", "text_encoders", "vae", "tokenizers" }) {
+            Store.remove_tree (Path.build_filename (dir, category));
+        }
         selection = new Json.Object ();
-        var oci = Path.build_filename (store.path_of (id), "oci");
+        var oci = Path.build_filename (dir, "oci");
         var parser = new Json.Parser ();
         parser.load_from_file (Path.build_filename (oci, "manifest.json"));
         foreach (var node in parser.get_root ().get_object ().get_array_member ("layers").get_elements ()) {
@@ -257,7 +260,7 @@ public class Image : Object {
             var slot = annotations.get_string_member (SLOT_ANNOTATION);
             var category = category_of (slot);
             var digest = layer.get_string_member ("digest");
-            var blob = Path.build_filename (oci, digest.substring (digest.index_of (":") + 1));
+            var blob = Path.build_filename ("..", "oci", digest.substring (digest.index_of (":") + 1));
             DirUtils.create_with_parents (Path.build_filename (dir, category), 0700);
             if (FileUtils.symlink (blob, Path.build_filename (dir, category, title)) != 0) {
                 throw new ImageError.START_FAILED ("Could not link %s", title);

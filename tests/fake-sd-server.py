@@ -11,7 +11,13 @@ def note(text):
     with open(log, "a") as f:
         f.write(text + "\n")
 
-files = sorted(os.path.join(c, f) for c in os.listdir(model_dir) for f in os.listdir(os.path.join(model_dir, c)))
+CATEGORIES = ("diffusion_models", "text_encoders", "vae", "tokenizers")
+files = sorted(os.path.join(c, f) for c in os.listdir(model_dir) if c in CATEGORIES for f in os.listdir(os.path.join(model_dir, c)))
+# the real sd-server refuses a link that leads outside its model directory
+root = os.path.realpath(model_dir)
+for f in files:
+    if not os.path.realpath(os.path.join(model_dir, f)).startswith(root + os.sep):
+        note("ESCAPE " + f)
 note("start bin=%s files=%s offload=%s" % (os.path.basename(sys.argv[0]), ",".join(files), "--offload-to-cpu" in args))
 # A 1x1 PNG
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
