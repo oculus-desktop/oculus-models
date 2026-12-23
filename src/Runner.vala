@@ -246,15 +246,9 @@ public class Runner : Object {
         foreach (var other in residents) beside.add (other);
         var free = left_over (beside);
         var fit = Fit.check (m, free, catalog);
-        string gpu_layers;
-        switch (fit.placement) {
-            case Placement.GPU: gpu_layers = "999"; break;
-            case Placement.GPU_OFFLOAD: gpu_layers = "auto"; break;
-            case Placement.CPU: gpu_layers = "0"; break;
-            // llama.cpp runs on the GPU or CPU; a model laid out for OpenVINO is the one that runs on the NPU (see openvino_dir)
-            case Placement.NPU: gpu_layers = free.best_vram () >= m.vram_bytes ? "999" : "0"; break;
-            default: throw new RunError.NO_PLACEMENT ("%s: %s", m.name, fit.reason);
-        }
+        if (fit.placement == Placement.NONE) throw new RunError.NO_PLACEMENT ("%s: %s", m.name, fit.reason);
+        // llama.cpp runs on the GPU or CPU; a model laid out for OpenVINO is the one that runs on the NPU (see openvino_dir)
+        var gpu_layers = Fit.gpu_layers (fit.placement, free.best_vram () >= m.vram_bytes);
 
         var ov = openvino_dir (id);
         DirUtils.create_with_parents (run_dir, 0700);

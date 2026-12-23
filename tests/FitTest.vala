@@ -37,7 +37,7 @@ int main (string[] args) {
     Test.add_func ("/fit/desktop", () => {
         var hw = desktop ();
         assert (place (c, "qwen3-4b-npu", hw) == Placement.NPU);
-        assert (place (c, "devstral-small-2", hw) == Placement.GPU);
+        assert (place (c, "devstral-small-2", hw) == Placement.GPU_OFFLOAD);
         assert (place (c, "z-image-turbo", hw) == Placement.GPU);
         // 16 GiB nominal against a 15.9 GiB card: even the desktop offloads a little for video.
         assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
@@ -52,6 +52,14 @@ int main (string[] args) {
         assert (place (c, "flux2-klein-4b", hw) == Placement.GPU_OFFLOAD);
         assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
         assert (place (c, "devstral-small-2", hw) == Placement.GPU_OFFLOAD);
+    });
+
+    Test.add_func ("/fit/layers", () => {
+        // A GPU placement never asks for every layer: the desktop holds some of the card's memory
+        assert (Fit.gpu_layers (Placement.GPU, true) == "auto");
+        assert (Fit.gpu_layers (Placement.GPU_OFFLOAD, false) == "auto");
+        assert (Fit.gpu_layers (Placement.CPU, false) == "0");
+        assert (Fit.gpu_layers (Placement.NPU, false) == "0");
     });
 
     Test.add_func ("/fit/battery", () => {

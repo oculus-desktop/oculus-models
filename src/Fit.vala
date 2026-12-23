@@ -46,6 +46,18 @@ public class Fit : Object {
         return r;
     }
 
+    // What to hand llama-server as -ngl. A model placed on the GPU also gets "auto": the card is checked against its total
+    // memory, but the desktop and other programs already hold some, and "999" then fails with an out-of-memory error.
+    // "auto" lets llama.cpp fit the layers to what is free.
+    public static string gpu_layers (Placement p, bool vram_enough) {
+        switch (p) {
+            case Placement.GPU:
+            case Placement.GPU_OFFLOAD: return "auto";
+            case Placement.NPU: return vram_enough ? "auto" : "0";
+            default: return "0";
+        }
+    }
+
     static FitResult place (ModelInfo m, Hardware hw, bool gpu_on_battery) {
         var r = new FitResult ();
 
