@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="com.oculusdesktop.ai" path="/com/oculusdesktop/ai/">
+    <key name="enabled" type="b">
+      <default>true</default>
+      <summary>Whether AI features are turned on</summary>
+      <description>When off, the model service refuses every request and installs nothing, and apps do not show their AI features. Family turns this off for child accounts until a parent allows it.</description>
+    </key>
+  </schema>
+</schemalist>

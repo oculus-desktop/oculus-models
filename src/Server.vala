@@ -46,6 +46,12 @@ public class Server : Object {
     }
 
     void on_request (Soup.Server server, Soup.ServerMessage msg, string path, HashTable<string, string>? query) {
+        // With AI turned off the service answers only whether it is on, so apps can hide their AI features
+        if (path != "/oculus/v1/status" && !Enabled.get ()) {
+            msg.set_status (403, null);
+            msg.set_response ("application/json", Soup.MemoryUse.COPY, Enabled.refusal ().data);
+            return;
+        }
         if (proxy != null && Proxy.handles (msg.get_method (), path)) {
             msg.pause ();
             proxy.forward.begin (msg, path);

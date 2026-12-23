@@ -20,6 +20,9 @@ public class Api : Object {
                 case "/api/tags":
                     body = generate (ollama_tags ());
                     return 200;
+                case "/oculus/v1/status":
+                    body = "{\"enabled\":%s}".printf (Enabled.get () ? "true" : "false");
+                    return 200;
                 case "/oculus/v1/hardware":
                     body = generate (hardware.to_json ());
                     return 200;

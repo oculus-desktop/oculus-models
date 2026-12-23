@@ -33,3 +33,12 @@ if dbus_run_session.found()
         timeout: 90,
     )
 endif
+
+if dbus_run_session.found()
+    test(
+        'disabled',
+        dbus_run_session,
+        args: ['--', find_program('bash'), files('disabled-test.sh'), daemon, meson.current_source_dir()],
+        timeout: 60,
+    )
+endif
