@@ -15,7 +15,7 @@ licence text (and any NOTICE) beside the weights. Re-check when a model's commit
 | z-image-turbo | Tongyi-MAI/Z-Image-Turbo | f332072aa78b | Apache-2.0 | card metadata, and the project's GitHub repo (Tongyi-MAI/Z-Image) `LICENSE` read on 2026-12-23: Apache License 2.0 text; the weights repo has no LICENSE file | **file read** (code repo) |
 | wan-2.2-ti2v-5b | Wan-AI/Wan2.2-TI2V-5B | 921dbaf3f167 | Apache-2.0 | card text "licensed under the Apache 2.0 License" and a pointer to LICENSE.txt, which is not in the weights repo; the GitHub repo Wan-Video/Wan2.2 `LICENSE.txt` read on 2026-12-23: Apache License 2.0 text | **file read** (code repo) |
 | ace-step-1.5-turbo | ACE-Music/Ace-Step1.5 (GitHub ACE-Music/ACE-Step-1.5) | 19671f406d60 | MIT | card metadata; the GitHub repo has an MIT LICENSE; the weights repo has no LICENSE file; the turbo checkpoint lives in `acestep-v15-turbo`, whose repo metadata could not be read | metadata only, turbo repo unverified |
-| npu-small | not chosen | n/a | n/a | no model picked yet | open |
+| qwen3-4b-npu | Qwen/Qwen3-4B (LICENSE read, sha-pinned in the mirror) | Apache-2.0 | FluidInference/qwen3-4b-int4-ov-npu (Apache-2.0 card) | OpenVINO INT4 build for the NPU, mirrored as is | mirrored |
 
 Where a repo ships no LICENSE file, the artifact carries the Apache-2.0 / MIT text copied from the licence's canonical
 source plus the upstream card, so the notice requirement is met either way.

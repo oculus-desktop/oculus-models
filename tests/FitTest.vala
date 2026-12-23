@@ -36,7 +36,7 @@ int main (string[] args) {
 
     Test.add_func ("/fit/desktop", () => {
         var hw = desktop ();
-        assert (place (c, "npu-small", hw) == Placement.NPU);
+        assert (place (c, "qwen3-4b-npu", hw) == Placement.NPU);
         assert (place (c, "devstral-small-2", hw) == Placement.GPU);
         assert (place (c, "z-image-turbo", hw) == Placement.GPU);
         // 16 GiB nominal against a 15.9 GiB card: even the desktop offloads a little for video.
@@ -46,7 +46,8 @@ int main (string[] args) {
     Test.add_func ("/fit/laptop", () => {
         var hw = laptop ();
         // No NPU on the laptop. The music model needs 3 GiB, so it fits the 8 GiB card; the larger image and video models offload.
-        assert (place (c, "npu-small", hw) == Placement.GPU);
+        // The NPU model has nowhere else to run
+        assert (place (c, "qwen3-4b-npu", hw) == Placement.NONE);
         assert (place (c, "ace-step-1.5-turbo", hw) == Placement.GPU);
         assert (place (c, "flux2-klein-4b", hw) == Placement.GPU_OFFLOAD);
         assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
