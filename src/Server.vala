@@ -8,6 +8,7 @@ public class Server : Object {
     public Proxy? proxy { get; set; default = null; }
     public Music? music { get; set; default = null; }
     public Image? images { get; set; default = null; }
+    public Prefs prefs { get; set; default = new Prefs (); }
 
     Soup.Server soup = (Soup.Server) Object.new (typeof (Soup.Server));
     SocketService service = new SocketService ();
@@ -30,7 +31,7 @@ public class Server : Object {
         service.add_address (new UnixSocketAddress (socket_path), SocketType.STREAM, SocketProtocol.DEFAULT, null, null);
         service.incoming.connect ((conn, src) => {
             try {
-                soup.accept_iostream (conn, conn.get_local_address (), conn.get_remote_address ());
+                soup.accept_iostream (conn, conn.get_local_address (), peer_address (conn));
             } catch (Error e) {
                 warning ("Could not serve a connection: %s", e.message);
             }
@@ -40,12 +41,37 @@ public class Server : Object {
         FileUtils.chmod (socket_path, 0600);
     }
 
+    // The peer's process ID rides along as the connection's remote address (an abstract Unix name), since a request has no
+    // other way back to its socket
+    static SocketAddress peer_address (SocketConnection conn) {
+        int pid = 0;
+        try {
+            var creds = conn.get_socket ().get_credentials ();
+            pid = (int) creds.get_unix_pid ();
+        } catch (Error e) {
+            // No credentials: the caller counts as unknown
+        }
+        return new UnixSocketAddress.with_type ("oculus-peer:%d".printf (pid), -1, UnixSocketAddressType.ABSTRACT);
+    }
+
+    static int peer_pid (Soup.ServerMessage msg) {
+        var addr = msg.get_remote_address () as UnixSocketAddress;
+        if (addr == null) return 0;
+        var name = addr.path;
+        return name.has_prefix ("oculus-peer:") ? int.parse (name.substring (12)) : 0;
+    }
+
     public void stop () {
         service.stop ();
         FileUtils.unlink (socket_path);
     }
 
     void on_request (Soup.Server server, Soup.ServerMessage msg, string path, HashTable<string, string>? query) {
+        // The person's choices about models are settings, not AI: AI Settings reads and edits them whatever the switch says
+        if (path == "/oculus/v1/prefs") {
+            handle_prefs (msg, query);
+            return;
+        }
         // With AI turned off the service answers only whether it is on, so apps can hide their AI features
         // (A parent may allow some features and not chat: then only the chat paths are refused)
         var chat = path.has_prefix ("/v1/chat") || path.has_prefix ("/v1/completions") || path.has_prefix ("/api/chat")
@@ -78,6 +104,51 @@ public class Server : Object {
         string body;
         var status = api.handle (msg.get_method (), path, out body);
         msg.set_status (status, null);
+        msg.set_response ("application/json", Soup.MemoryUse.COPY, body.data);
+    }
+
+    void handle_prefs (Soup.ServerMessage msg, HashTable<string, string>? query) {
+        var pid = peer_pid (msg);
+        // A caller whose process is unknown is treated as sandboxed with no identity, so it can do nothing
+        var sandbox = pid > 0 ? Prefs.flatpak_app (pid) : "";
+        var app = query != null ? query["app"] : null;
+        var method = msg.get_method ();
+        if (method == "GET") {
+            if (app == null) {
+                if (sandbox != null) {
+                    error_reply (msg, 403, "An app can only read its own choices.");
+                    return;
+                }
+                reply_json (msg, prefs.get_all ());
+            } else if (sandbox != null && sandbox != app) {
+                error_reply (msg, 403, "An app can only read its own choices.");
+            } else {
+                reply_json (msg, prefs.get_app (app));
+            }
+            return;
+        }
+        if (method == "POST" && app != null) {
+            try {
+                var bytes = msg.get_request_body ().flatten ();
+                var parser = new Json.Parser ();
+                parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
+                string message;
+                var status = prefs.set_app (app, parser.get_root ().get_object (), sandbox, out message);
+                if (status == 200) {
+                    reply_json (msg, prefs.get_app (app));
+                } else {
+                    error_reply (msg, status, message);
+                }
+            } catch (Error e) {
+                error_reply (msg, 400, "The request body is not valid JSON.");
+            }
+            return;
+        }
+        error_reply (msg, 404, "No such route.");
+    }
+
+    void reply_json (Soup.ServerMessage msg, string body) {
+        msg.set_status (200, null);
         msg.set_response ("application/json", Soup.MemoryUse.COPY, body.data);
     }
 

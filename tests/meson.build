@@ -59,3 +59,10 @@ if dbus_run_session.found()
         is_parallel: false,
     )
 endif
+
+test(
+    'prefs',
+    find_program('bash'),
+    args: [files('prefs-test.sh'), daemon, meson.current_source_dir()],
+    timeout: 60,
+)

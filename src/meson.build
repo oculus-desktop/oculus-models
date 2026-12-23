@@ -6,6 +6,7 @@ config = configure_file(
 
 models_sources = files(
     'Enabled.vala',
+    'Prefs.vala',
     'Hardware.vala',
     'Catalog.vala',
     'Fit.vala',
