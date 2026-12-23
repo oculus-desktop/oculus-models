@@ -1,6 +1,6 @@
 # oculus-models
 
-The local model service for Oculus Desktop (see ADR 0039 in the docs). `oculus-modelsd` is a per-user daemon, written
+The local model service for Oculus Desktop (see ADR 0041 in the docs). `oculus-modelsd` is a per-user daemon, written
 in Vala, that listens on `$XDG_RUNTIME_DIR/oculus-models/api.sock` (mode 0600) and serves HTTP over that socket. A
 Flatpak reaches it only with `--filesystem=xdg-run/oculus-models`.
 
