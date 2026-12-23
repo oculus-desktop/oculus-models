@@ -48,10 +48,24 @@ Checked with the real server on the RTX 5060 Ti and a 0.6B language model, turbo
 about 5 s from cold, 4 s with the server running; about 1.7 GB of GPU memory. Not checked: CPU placement, other GPUs, the
 larger models, running music and a chat model at the same time (the two are not coordinated yet).
 
+## Images
+
+`POST /oculus/v1/images/generate` makes a picture with stable-diffusion.cpp's `sd-server` (`sd-server-cuda` when the
+model fits the GPU, with `--offload-to-cpu` when it only fits with offloading; `OCULUS_MODELS_SD_SERVER` and
+`OCULUS_MODELS_SD_SERVER_CUDA` override the programs). Body: `prompt` (required), and optionally `negative_prompt`, `width`,
+`height`, `seed`, `steps` and `model`. The answer is a PNG. A picture model is an OCI artifact whose layers carry a file
+name (`org.opencontainers.image.title`) and a slot (`org.oculusdesktop.model.slot`: `diffusion_model`, `llm` for the text
+encoder, `vae`, `t5xxl`, ...); the files are linked under the category folders the server expects and each request names
+the catalog entry's `recipe` and those files. The job is submitted to `/sdcpp/v1/img_gen` and polled.
+
+Tested with a stand-in `sd-server` (`tests/image-test.sh`): linking, the request, polling, a failed job's reason, reuse, idle
+unload and `GetLoaded`. **Not checked against the real server with a real model**: the answer's exact shape (`result.images[]`
+or `result.data[]` with `b64_json` is accepted), the recipe slot names for each model, and offloading. Video (`vid_gen`) is not routed yet.
+
 ## Not built yet
 The mirror itself (nothing is published to ghcr yet, and no catalog entry is marked redistributable), signature
 checks on pulled artifacts, download progress, the NPU through OpenVINO GenAI (an NPU placement falls back to the GPU or
-CPU in llama.cpp for now), embeddings, Ollama-style chat routes, image and music runners, Settings > AI and the panel
+CPU in llama.cpp for now), embeddings, Ollama-style chat routes, a video route, Settings > AI and the panel
 indicator. Runs are tested with a stand-in `llama-server`; the real one has only been checked to start with these
 flags and to fail cleanly on bad weights, not to answer with a real model.
 

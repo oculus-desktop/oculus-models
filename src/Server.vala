@@ -7,6 +7,7 @@ public class Server : Object {
     public string socket_path { get; construct; }
     public Proxy? proxy { get; set; default = null; }
     public Music? music { get; set; default = null; }
+    public Image? images { get; set; default = null; }
 
     Soup.Server soup = (Soup.Server) Object.new (typeof (Soup.Server));
     SocketService service = new SocketService ();
@@ -55,6 +56,11 @@ public class Server : Object {
             generate_music.begin (msg);
             return;
         }
+        if (images != null && msg.get_method () == "POST" && path == "/oculus/v1/images/generate") {
+            msg.pause ();
+            generate_image.begin (msg);
+            return;
+        }
         string body;
         var status = api.handle (msg.get_method (), path, out body);
         msg.set_status (status, null);
@@ -74,6 +80,29 @@ public class Server : Object {
             error_reply (msg, 404, e.message);
         } catch (MusicError.NOT_INSTALLED e) {
             error_reply (msg, 404, e.message);
+        } catch (Json.ParserError e) {
+            error_reply (msg, 400, "The request body is not valid JSON.");
+        } catch (Error e) {
+            error_reply (msg, 503, e.message);
+        }
+        msg.unpause ();
+    }
+
+    async void generate_image (Soup.ServerMessage msg) {
+        var bytes = msg.get_request_body ().flatten ();
+        try {
+            var parser = new Json.Parser ();
+            parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
+            string content_type;
+            var picture = yield images.generate (parser.get_root ().get_object (), out content_type);
+            msg.set_status (200, null);
+            msg.set_response (content_type, Soup.MemoryUse.COPY, picture.get_data ());
+        } catch (ImageError.NO_MODEL e) {
+            error_reply (msg, 404, e.message);
+        } catch (ImageError.NOT_INSTALLED e) {
+            error_reply (msg, 404, e.message);
+        } catch (ImageError.BAD_REQUEST e) {
+            error_reply (msg, 400, e.message);
         } catch (Json.ParserError e) {
             error_reply (msg, 400, "The request body is not valid JSON.");
         } catch (Error e) {

@@ -8,6 +8,6 @@
     {"id": "ace-step-1.5-turbo", "name": "ACE-Step 1.5 Turbo", "kind": "music", "download_gib": 4.1, "vram_gib": 3.0, "ram_gib": 8.0, "devices": ["gpu", "cpu"], "offload": true, "licence": "unknown", "redistributable": "unknown", "verified": false},
     {"id": "flux2-klein-4b", "name": "FLUX.2 Klein 4B", "kind": "image", "download_gib": 12.0, "vram_gib": 12.0, "ram_gib": 24.0, "devices": ["gpu"], "offload": true, "licence": "unknown", "redistributable": "unknown", "verified": false},
     {"id": "z-image-turbo", "name": "Z-Image Turbo", "kind": "image", "download_gib": 15.0, "vram_gib": 15.0, "ram_gib": 24.0, "devices": ["gpu"], "offload": true, "licence": "unknown", "redistributable": "unknown", "verified": false, "smaller": "flux2-klein-4b"},
-    {"id": "wan-2.2-ti2v-5b", "name": "Wan 2.2 TI2V 5B", "kind": "video", "download_gib": 10.0, "vram_gib": 16.0, "ram_gib": 24.0, "devices": ["gpu"], "offload": true, "min_offload_vram_gib": 6.0, "licence": "Apache-2.0", "redistributable": "unknown", "verified": false}
+    {"id": "wan-2.2-ti2v-5b", "recipe": "wan22-ti2v-5b", "name": "Wan 2.2 TI2V 5B", "kind": "video", "download_gib": 10.0, "vram_gib": 16.0, "ram_gib": 24.0, "devices": ["gpu"], "offload": true, "min_offload_vram_gib": 6.0, "licence": "Apache-2.0", "redistributable": "unknown", "verified": false}
   ]
 }

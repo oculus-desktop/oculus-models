@@ -52,6 +52,8 @@ int main (string[] args) {
     server.proxy = new Proxy (runner);
     var music = new Music (catalog, hardware, store, run_dir);
     server.music = music;
+    var images = new Image (catalog, hardware, store, run_dir);
+    server.images = images;
     try {
         server.start ();
     } catch (Error e) {
@@ -61,7 +63,7 @@ int main (string[] args) {
     message ("Listening on %s", server.socket_path);
 
     var installer = new Installer (catalog, hardware, store);
-    var service = new Service (api, installer, store, runner, music);
+    var service = new Service (api, installer, store, runner, music, images);
     uint bus_id = 0;
     try {
         var bus = Bus.get_sync (BusType.SESSION);
@@ -79,7 +81,7 @@ int main (string[] args) {
     loop.run ();
     server.stop ();
     var down = new MainLoop ();
-    runner.shutdown.begin (() => music.shutdown.begin (() => down.quit ()));
+    runner.shutdown.begin (() => music.shutdown.begin (() => images.shutdown.begin (() => down.quit ())));
     down.run ();
     if (bus_id != 0) Bus.unown_name (bus_id);
     return 0;

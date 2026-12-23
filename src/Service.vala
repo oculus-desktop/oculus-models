@@ -8,16 +8,19 @@ public class Service : Object {
     Store store;
     Runner runner;
     Music music;
+    Image images;
 
     public signal void install_state (string id, string state, string message);
     // The model loaded in memory changed: its id and the device it runs on, both empty when nothing is loaded
     public signal void loaded_changed (string id, string device);
 
-    public Service (Api api, Installer installer, Store store, Runner runner, Music music) {
+    public Service (Api api, Installer installer, Store store, Runner runner, Music music, Image images) {
         this.runner = runner;
         this.music = music;
         runner.changed.connect (announce_loaded);
         music.changed.connect (announce_loaded);
+        this.images = images;
+        images.changed.connect (announce_loaded);
         this.api = api;
         this.installer = installer;
         this.store = store;
@@ -44,6 +47,7 @@ public class Service : Object {
     string[] loaded_now () {
         if (runner.loaded () != null) return { runner.loaded (), runner.device () };
         if (music.loaded () != null) return { music.loaded (), "gpu" };
+        if (images.loaded () != null) return { images.loaded (), images.device () };
         return { "", "" };
     }
 

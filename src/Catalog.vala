@@ -16,6 +16,8 @@ public class ModelInfo : Object {
     public string redistributable { get; set; }
     public bool verified { get; set; }
     public string? smaller { get; set; }
+    // The stable-diffusion.cpp recipe for image and video models (its id for the model family)
+    public string? recipe { get; set; }
 
     public bool supports (string device) {
         foreach (var d in devices) {
@@ -60,6 +62,7 @@ public class Catalog : Object {
             m.redistributable = o.get_string_member ("redistributable");
             m.verified = o.get_boolean_member ("verified");
             m.smaller = o.has_member ("smaller") ? o.get_string_member ("smaller") : null;
+            m.recipe = o.has_member ("recipe") ? o.get_string_member ("recipe") : m.id;
             catalog.models.add (m);
         }
         return catalog;
