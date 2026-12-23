@@ -103,6 +103,7 @@ public class Api : Object {
             b.set_member_name ("redistributable").add_string_value (m.redistributable);
             b.set_member_name ("verified").add_boolean_value (m.verified);
             b.set_member_name ("small").add_boolean_value (m.small);
+            b.set_member_name ("tools").add_boolean_value (m.tools);
             b.set_member_name ("fit");
             b.add_value (Fit.result_json (m, fit));
             b.end_object ();

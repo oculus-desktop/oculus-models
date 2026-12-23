@@ -1,6 +1,8 @@
 namespace OculusModels {
 
 // Forwards chat and completion requests to the running model server, passing streamed answers through as they arrive.
+// The body goes through untouched, so "tools" in a request and "tool_calls" in the answer (llama-server runs with --jinja) reach
+// the client as they are. The one check: a model the catalog says cannot call tools is refused a request that has them.
 public class Proxy : Object {
     public Runner runner { get; construct; }
 
@@ -17,11 +19,13 @@ public class Proxy : Object {
         var bytes = request_body.flatten ();
 
         string? requested = null;
+        bool wants_tools = false;
         try {
             var parser = new Json.Parser ();
             parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
             var o = parser.get_root ().get_object ();
             if (o.has_member ("model")) requested = o.get_string_member ("model");
+            wants_tools = o.has_member ("tools") && !o.get_null_member ("tools") && o.get_array_member ("tools").get_length () > 0;
         } catch (Error e) {
             fail (msg, 400, "The request body is not valid JSON.", "invalid_request_error");
             return;
@@ -31,6 +35,14 @@ public class Proxy : Object {
         if (id == null) {
             fail (msg, 404, "Name an installed model in \"model\".", "model_not_found");
             return;
+        }
+
+        if (wants_tools) {
+            var info = runner.catalog.find (id);
+            if (info != null && !info.tools) {
+                fail (msg, 400, "This model answers in text only; send the request without tools.", "tools_unsupported");
+                return;
+            }
         }
 
         Soup.Session session;

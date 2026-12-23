@@ -67,6 +67,14 @@ echo "$out" | grep -q 'echo:again' || fail "reload after unload failed: $out"
 # A model laid out for OpenVINO goes to the OpenVINO helper (on the NPU when this computer has one), with its files
 # linked under their own names
 call Install npu-tiny >/dev/null || fail "install npu-tiny"
+# Tools (ADR 0041): a model the catalog says can call tools gets the request as it is; one that answers in words only is refused
+tools='"tools":[{"type":"function","function":{"name":"f","parameters":{"type":"object"}}}]'
+out=$(chat '{"model":"tiny",'"$tools"',"messages":[{"role":"user","content":"with tools"}]}')
+echo "$out" | grep -q '\[200\]' || fail "a tool request to a tool model was not passed on: $out"
+out=$(chat '{"model":"npu-tiny",'"$tools"',"messages":[{"role":"user","content":"with tools"}]}')
+echo "$out" | grep -q 'tools_unsupported' && echo "$out" | grep -q '\[400\]' || fail "a tool request to a text-only model was not refused: $out"
+out=$(chat '{"model":"npu-tiny","tools":[],"messages":[{"role":"user","content":"no tools"}]}')
+echo "$out" | grep -q '\[200\]' || fail "an empty tools list was refused: $out"
 out=$(chat '{"model":"npu-tiny","messages":[{"role":"user","content":"ov"}]}')
 echo "$out" | grep -q 'echo:ov' || fail "openvino model failed: $out"
 grep -Eq "^start openvino=npu-tiny device=(NPU|CPU|GPU) files=3" "$FAKE_LOG" || fail "openvino helper not started: $(cat "$FAKE_LOG")"

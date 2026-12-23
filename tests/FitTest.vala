@@ -95,6 +95,10 @@ int main (string[] args) {
         // The 4B model for the NPU is marked small; the others say so too, as false
         assert (body.contains ("\"id\":\"qwen3-4b-npu\"") && body.contains ("\"small\":true"));
         assert (body.contains ("\"small\":false"));
+        // Tool support: the NPU helper answers in text only, the llama.cpp chat models can call tools
+        assert (c.find ("qwen3-4b-npu").tools == false);
+        assert (c.find ("qwen3-8b").tools == true);
+        assert (body.contains ("\"tools\":true") && body.contains ("\"tools\":false"));
         assert (api.handle ("POST", "/v1/chat/completions", out body) == 501);
         assert (api.handle ("GET", "/nope", out body) == 404);
     });
