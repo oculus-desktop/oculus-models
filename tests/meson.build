@@ -42,3 +42,14 @@ if dbus_run_session.found()
         timeout: 60,
     )
 endif
+
+# Downloads a real model from ghcr: only when OCULUS_TEST_MIRROR=<model id> is set (exit 77 skips it otherwise)
+if dbus_run_session.found()
+    test(
+        'mirror',
+        dbus_run_session,
+        args: ['--', find_program('bash'), files('mirror-test.sh'), daemon, meson.current_source_dir()],
+        timeout: 3600,
+        is_parallel: false,
+    )
+endif
