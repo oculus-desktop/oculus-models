@@ -60,10 +60,30 @@ public class Service : Object {
         return store.installed ();
     }
 
-    public async void install (string id) throws DBusError, IOError {
-        if (!Enabled.get ()) {
+    // Downloads need AI on, and on a supervised account a parent's yes: asking for it is Family's job
+    void check_download () throws DBusError {
+        if (!Enabled.service ()) {
             throw new DBusError.ACCESS_DENIED ("AI is turned off. Turn it on in AI Settings.");
         }
+        if (!Enabled.permits ("downloads")) {
+            ask_parent.begin ();
+            throw new DBusError.ACCESS_DENIED ("A parent has to allow downloading models. A request has been sent.");
+        }
+    }
+
+    // Best effort: the account may have no parent, or Family may not be running
+    async void ask_parent () {
+        try {
+            var bus = yield Bus.get (BusType.SYSTEM);
+            yield bus.call ("com.oculusdesktop.Family1", "/com/oculusdesktop/Family1", "com.oculusdesktop.Family1",
+                            "AskAi", new Variant ("(s)", "downloads"), null, DBusCallFlags.NONE, 5000);
+        } catch (GLib.Error e) {
+            debug ("No request sent: %s", e.message);
+        }
+    }
+
+    public async void install (string id) throws DBusError, IOError {
+        check_download ();
         try {
             yield installer.install (id);
         } catch (Error e) {
@@ -80,9 +100,7 @@ public class Service : Object {
 
     // Replaces an installed model with the mirror's newer copy; called only when a person chose to update.
     public async void update (string id) throws DBusError, IOError {
-        if (!Enabled.get ()) {
-            throw new DBusError.ACCESS_DENIED ("AI is turned off. Turn it on in AI Settings.");
-        }
+        check_download ();
         try {
             yield installer.update (id);
         } catch (Error e) {

@@ -47,7 +47,10 @@ public class Server : Object {
 
     void on_request (Soup.Server server, Soup.ServerMessage msg, string path, HashTable<string, string>? query) {
         // With AI turned off the service answers only whether it is on, so apps can hide their AI features
-        if (path != "/oculus/v1/status" && !Enabled.get ()) {
+        // (A parent may allow some features and not chat: then only the chat paths are refused)
+        var chat = path.has_prefix ("/v1/chat") || path.has_prefix ("/v1/completions") || path.has_prefix ("/api/chat")
+            || path.has_prefix ("/api/generate");
+        if (path != "/oculus/v1/status" && (chat ? !Enabled.get () : !Enabled.service ())) {
             msg.set_status (403, null);
             msg.set_response ("application/json", Soup.MemoryUse.COPY, Enabled.refusal ().data);
             return;
