@@ -60,12 +60,12 @@ the catalog entry's `recipe` and those files. The job is submitted to `/sdcpp/v1
 
 Tested with a stand-in `sd-server` (`tests/image-test.sh`): linking, the request, polling, a failed job's reason, reuse, idle
 unload and `GetLoaded`. **Not checked against the real server with a real model**: the answer's exact shape (`result.images[]`
-or `result.data[]` with `b64_json` is accepted), the recipe slot names for each model, and offloading. Video (`vid_gen`) is not routed yet.
+or `result.data[]` with `b64_json` is accepted), the recipe slot names for each model, and offloading. Video goes through `POST /oculus/v1/videos/generate` (`vid_gen`, WebM out), tested only against the stand-in.
 
 ## Not built yet
 The mirror itself (nothing is published to ghcr yet, and no catalog entry is marked redistributable), signature
 checks on pulled artifacts, download progress, the NPU through OpenVINO GenAI (an NPU placement falls back to the GPU or
-CPU in llama.cpp for now), embeddings, Ollama-style chat routes, a video route, AI Settings and the panel
+CPU in llama.cpp for now), embeddings, Ollama-style chat routes, AI Settings and the panel
 indicator. Runs are tested with a stand-in `llama-server`; the real one has only been checked to start with these
 flags and to fail cleanly on bad weights, not to answer with a real model.
 

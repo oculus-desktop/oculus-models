@@ -4,6 +4,7 @@
     {"id": "tiny2", "name": "Second tiny test model", "kind": "chat", "download_gib": 0.001, "vram_gib": 0.1, "ram_gib": 0.1, "devices": ["cpu"], "offload": false, "licence": "MIT", "redistributable": "yes", "verified": true},
     {"id": "coder", "name": "Test completion model", "kind": "completion", "download_gib": 0.001, "vram_gib": 0.1, "ram_gib": 0.1, "devices": ["cpu"], "offload": false, "licence": "MIT", "redistributable": "yes", "verified": true, "fim": {"prefix": "<P>", "suffix": "<S>", "middle": "<M>"}},
     {"id": "pic", "recipe": "pic-recipe", "name": "Test picture model", "kind": "image", "download_gib": 0.001, "vram_gib": 0.1, "ram_gib": 0.1, "devices": ["cpu"], "offload": false, "licence": "MIT", "redistributable": "yes", "verified": true},
+    {"id": "vid", "recipe": "vid-recipe", "name": "Test video model", "kind": "video", "download_gib": 0.001, "vram_gib": 0.1, "ram_gib": 0.1, "devices": ["cpu"], "offload": false, "licence": "MIT", "redistributable": "yes", "verified": true},
     {"id": "locked", "name": "Not mirrored", "kind": "chat", "download_gib": 0.001, "vram_gib": 0.1, "ram_gib": 0.1, "devices": ["cpu"], "offload": false, "licence": "unknown", "redistributable": "unknown", "verified": false},
     {"id": "huge", "name": "Too big", "kind": "chat", "download_gib": 1, "vram_gib": 100000, "ram_gib": 100000, "devices": ["gpu", "cpu"], "offload": false, "licence": "MIT", "redistributable": "yes", "verified": true}
   ]

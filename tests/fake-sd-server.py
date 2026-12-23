@@ -35,6 +35,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             polls[job] = polls.get(job, 0) + 1
             if polls[job] < 2:
                 self.send_json(200, {"id": job, "status": "generating", "result": None, "error": None})
+            elif job.startswith("job_vid"):
+                self.send_json(200, {"id": job, "status": "completed", "error": None,
+                                     "result": {"mime_type": "video/webm", "b64_json": base64.b64encode(b"FAKEWEBM").decode()}})
             elif job == "job_bad":
                 self.send_json(200, {"id": job, "status": "failed", "result": None, "error": {"message": "out of memory"}})
             else:
@@ -51,6 +54,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             note("img_gen_init prompt=%s init=%s strength=%s" % (body.get("prompt"), "yes" if body.get("init_image") else "no", body.get("strength")))
             job = "job_bad" if "explode" in body.get("prompt", "") else "job_%d" % len(polls)
             self.send_json(202, {"id": job, "kind": "img_gen", "status": "queued", "poll_url": "/sdcpp/v1/jobs/" + job})
+        elif self.path == "/sdcpp/v1/vid_gen":
+            note("vid_gen prompt=%s recipe=%s frames=%s fps=%s format=%s" % (
+                body.get("prompt"), body["model"]["recipe"], body.get("video_frames"), body.get("fps"), body.get("output_format")))
+            job = "job_vid%d" % len(polls)
+            polls[job] = 1
+            self.send_json(202, {"id": job, "kind": "vid_gen", "status": "queued", "poll_url": "/sdcpp/v1/jobs/" + job})
         else:
             self.send_json(404, {})
 

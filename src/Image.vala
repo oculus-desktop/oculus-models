@@ -50,11 +50,11 @@ public class Image : Object {
         return loaded_device;
     }
 
-    public string? resolve (string? requested) {
+    public string? resolve (string? requested, string kind = "image") {
         if (requested != null && requested != "") return requested;
         foreach (var id in store.installed ()) {
             var m = catalog.find (id);
-            if (m != null && m.kind == "image") return id;
+            if (m != null && m.kind == kind) return id;
         }
         return null;
     }
@@ -63,7 +63,9 @@ public class Image : Object {
     // picture that starts from another one: init_image (base64 or a data URI of the picture) with strength (0 to 1: how far
     // the result may move away from it).
     // The result is the picture (PNG) and its content type.
-    public async Bytes generate (Json.Object request, out string content_type) throws Error {
+    // With video = true it is the body of POST /oculus/v1/videos/generate instead: the same, plus video_frames and fps, and the
+    // result is a video file (WebM).
+    public async Bytes generate (Json.Object request, bool video, out string content_type) throws Error {
         if (!request.has_member ("prompt")) throw new ImageError.BAD_REQUEST ("The request has no prompt.");
         if (request.has_member ("init_image")) {
             var init = request.get_member ("init_image");
@@ -75,8 +77,15 @@ public class Image : Object {
                 if (strength < 0.0 || strength > 1.0) throw new ImageError.BAD_REQUEST ("strength must be between 0 and 1.");
             }
         }
-        var id = resolve (request.has_member ("model") ? request.get_string_member ("model") : null);
-        if (id == null) throw new ImageError.NO_MODEL ("No image model is installed.");
+        var id = resolve (request.has_member ("model") ? request.get_string_member ("model") : null, video ? "video" : "image");
+        if (id == null) throw new ImageError.NO_MODEL (video ? "No video model is installed." : "No image model is installed.");
+        if (video) {
+            var frames = request.has_member ("video_frames") ? request.get_int_member ("video_frames") : 33;
+            var fps = request.has_member ("fps") ? request.get_int_member ("fps") : 16;
+            if (frames < 1 || frames > 241 || fps < 1 || fps > 60) {
+                throw new ImageError.BAD_REQUEST ("video_frames must be 1 to 241 and fps 1 to 60.");
+            }
+        }
         if (!store.is_installed (id)) throw new ImageError.NOT_INSTALLED ("%s is not installed", id);
 
         while (busy) {
@@ -96,7 +105,7 @@ public class Image : Object {
             var m = catalog.find (id);
 
             var job_request = new Json.Object ();
-            foreach (var key in new string[] { "prompt", "negative_prompt", "width", "height", "seed" }) {
+            foreach (var key in new string[] { "prompt", "negative_prompt", "width", "height", "seed", "video_frames", "fps" }) {
                 if (request.has_member (key)) job_request.set_member (key, request.get_member (key).copy ());
             }
             if (request.has_member ("init_image")) {
@@ -112,9 +121,14 @@ public class Image : Object {
             model.set_string_member ("recipe", m.recipe ?? m.id);
             model.set_object_member ("models", selection.ref ());
             job_request.set_object_member ("model", model);
-            job_request.set_string_member ("output_format", "png");
+            job_request.set_string_member ("output_format", video ? "webm" : "png");
 
-            var result = yield run_job (to_json (job_request));
+            var result = yield run_job (to_json (job_request), video ? "vid_gen" : "img_gen");
+            if (video) {
+                content_type = result.has_member ("mime_type") ? result.get_string_member ("mime_type") : "video/webm";
+                if (!result.has_member ("b64_json")) throw new ImageError.BAD_RESPONSE ("The video server returned no video.");
+                return new Bytes (Base64.decode (result.get_string_member ("b64_json")));
+            }
             content_type = "image/png";
             return first_image (result);
         } finally {
@@ -154,8 +168,8 @@ public class Image : Object {
     }
 
     // Submits the job and polls it to the end. The result object is returned.
-    async Json.Object run_job (string body) throws Error {
-        var post = new Soup.Message ("POST", base_url + "/sdcpp/v1/img_gen");
+    async Json.Object run_job (string body, string endpoint) throws Error {
+        var post = new Soup.Message ("POST", base_url + "/sdcpp/v1/" + endpoint);
         post.set_request_body_from_bytes ("application/json", new Bytes (body.data));
         var reply = yield session.send_and_read_async (post, Priority.DEFAULT, null);
         if (post.status_code != 202 && post.status_code != 200) {

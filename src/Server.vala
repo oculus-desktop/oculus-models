@@ -64,7 +64,12 @@ public class Server : Object {
         }
         if (images != null && msg.get_method () == "POST" && path == "/oculus/v1/images/generate") {
             msg.pause ();
-            generate_image.begin (msg);
+            generate_image.begin (msg, false);
+            return;
+        }
+        if (images != null && msg.get_method () == "POST" && path == "/oculus/v1/videos/generate") {
+            msg.pause ();
+            generate_image.begin (msg, true);
             return;
         }
         string body;
@@ -94,13 +99,13 @@ public class Server : Object {
         msg.unpause ();
     }
 
-    async void generate_image (Soup.ServerMessage msg) {
+    async void generate_image (Soup.ServerMessage msg, bool video) {
         var bytes = msg.get_request_body ().flatten ();
         try {
             var parser = new Json.Parser ();
             parser.load_from_data ((string) bytes.get_data (), (ssize_t) bytes.get_size ());
             string content_type;
-            var picture = yield images.generate (parser.get_root ().get_object (), out content_type);
+            var picture = yield images.generate (parser.get_root ().get_object (), video, out content_type);
             msg.set_status (200, null);
             msg.set_response (content_type, Soup.MemoryUse.COPY, picture.get_data ());
         } catch (ImageError.NO_MODEL e) {

@@ -7,6 +7,7 @@ for tool in skopeo gdbus curl python3 file; do command -v $tool >/dev/null || { 
 
 work=$(mktemp -d); trap 'kill $pid 2>/dev/null; rm -rf "$work"' EXIT
 python3 -I "$here/make-image-oci.py" "$work/src/pic" stable || exit 1
+python3 -I "$here/make-image-oci.py" "$work/src/vid" stable || exit 1
 export FAKE_LOG="$work/fake.log"
 
 OCULUS_MODELS_SD_SERVER="$here/fake-sd-server.py" OCULUS_MODELS_SD_SERVER_CUDA="$here/fake-sd-server.py" OCULUS_MODELS_IDLE_SECONDS=2 \
@@ -49,6 +50,17 @@ grep -q "img_gen_init prompt=make it night init=yes strength=0.5" "$FAKE_LOG" ||
 grep -q "img_gen_init prompt=again init=no strength=None" "$FAKE_LOG" || fail "a plain picture carried an init image"
 out=$(gen "{\"prompt\":\"x\",\"init_image\":\"$PNG1\",\"strength\":1.5}"); echo "$out" | grep -q '\[400\]' || fail "strength out of range not refused: $out"
 out=$(gen '{"prompt":"x","init_image":42}'); echo "$out" | grep -q '\[400\]' || fail "non-string init image not refused: $out"
+
+# Video: its own model kind and route, the frame count and rate go on, and bad values are refused
+vgen() { curl -s --max-time 30 --unix-socket "$work/run/api.sock" -w ' [%{http_code}]' -o "$work/vid.bin" \
+    -H 'Content-Type: application/json' -d "$1" http://localhost/oculus/v1/videos/generate; }
+out=$(vgen '{"prompt":"a boat"}'); echo "$out" | grep -q '404' || fail "no video model was not a 404: $out"
+call Install vid >/dev/null || fail "install vid"
+out=$(vgen '{"prompt":"a boat","video_frames":17,"fps":8}'); echo "$out" | grep -q '\[200\]' || fail "video status: $out"
+[ "$(cat "$work/vid.bin")" = "FAKEWEBM" ] || fail "video bytes wrong: $(cat $work/vid.bin)"
+grep -q "vid_gen prompt=a boat recipe=vid-recipe frames=17 fps=8 format=webm" "$FAKE_LOG" || fail "video request not as expected: $(cat $FAKE_LOG)"
+out=$(vgen '{"prompt":"x","video_frames":9999}'); echo "$out" | grep -q '\[400\]' || fail "too many frames not refused: $out"
+out=$(gen '{"prompt":"a cat"}'); echo "$out" | grep -q '\[200\]' || fail "a picture after a video: $out"
 
 # A failed job is reported with its reason
 out=$(gen '{"prompt":"explode"}'); echo "$out" | grep -q '\[503\]' || fail "failed job status: $out"
