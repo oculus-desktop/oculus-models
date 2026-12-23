@@ -6,9 +6,9 @@ licence text (and any NOTICE) beside the weights. Re-check when a model's commit
 
 | Catalog id | Upstream repo | Commit read | Licence | Evidence | Status |
 |---|---|---|---|---|---|
-| gemma-4-12b | google/gemma-4-12B-it (and the `-qat-q4_0-gguf` build) | 43c9d014b231 / 29d097773436 | Apache-2.0 | card metadata (`license_link` points at Google's Gemma 4 licence page); no LICENSE file in the repo | metadata only |
+| gemma-4-12b | google/gemma-4-12B-it (and the `-qat-q4_0-gguf` build) | 43c9d014b231 / 29d097773436 | Apache-2.0 | card metadata; the licence page the card links (ai.google.dev/gemma/docs/gemma_4_license, titled "Apache License 2.0") read 2026-12-23: Apache License 2.0 text, so redistribution with notice is allowed; no LICENSE file in the repo (the artifact ships the canonical Apache text) | **file read** (Google's licence page) |
 | qwen3-8b | Qwen/Qwen3-8B | b968826d9c46 | Apache-2.0 | `LICENSE` read: Apache License 2.0 text | **file read** |
-| devstral-small-2 | mistralai/Devstral-Small-2-24B-Instruct-2512 | d9ff3a2e073c | Apache-2.0 | card says "licensed under the Apache 2.0 License"; no LICENSE file. The 123B Devstral 2 is different (modified MIT, revenue cap): never mirror it | card text |
+| devstral-small-2 | mistralai/Devstral-Small-2-24B-Instruct-2512 | d9ff3a2e073c | Apache-2.0 | card says "licensed under the Apache 2.0 License" and links apache.org's text; the GGUF repo's metadata says apache-2.0; no LICENSE file in either repo (the artifact ships the canonical Apache text). The 123B Devstral 2 is different (modified MIT, revenue cap): never mirror it | card text (Apache 2.0 is unmodified, so redistribution is allowed) |
 | qwen2.5-coder-1.5b | Qwen/Qwen2.5-Coder-1.5B | read 2026-12-23 | Apache-2.0 | `LICENSE` read: Apache License 2.0 text. The 3B size is under the Qwen research licence: never mirror it | **file read** |
 | qwen2.5-coder-7b | Qwen/Qwen2.5-Coder-7B | read 2026-12-23 | Apache-2.0 | `LICENSE` read: Apache License 2.0 text | **file read** |
 | flux2-klein-4b | black-forest-labs/FLUX.2-klein-4B | e7b7dc27f91d | Apache-2.0 | `LICENSE.md` read: Apache License 2.0 text. The 9B and dev variants are non-commercial: never mirror them | **file read** |
