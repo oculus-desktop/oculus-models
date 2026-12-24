@@ -67,11 +67,13 @@ int main (string[] args) {
     Test.add_func ("/fit/battery", () => {
         var hw = laptop ();
         hw.power = PowerSource.BATTERY;
-        // The GPU is skipped on battery: models that can run on the CPU do, the rest do not run.
+        // With the GPU switched off for battery, models that can run on the CPU do, the rest do not run.
         assert (place (c, "qwen3-8b", hw) == Placement.CPU);
         assert (place (c, "ace-step-1.5-turbo", hw) == Placement.CPU);
         assert (place (c, "flux2-klein-4b", hw) == Placement.NONE);
         assert (place (c, "flux2-klein-4b", hw, true) == Placement.GPU_OFFLOAD);
+        // The default is to use the GPU on battery
+        assert (Fit.check (c.find ("qwen3-8b"), hw, c).placement == Placement.GPU);
     });
 
     Test.add_func ("/fit/suggestion", () => {

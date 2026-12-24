@@ -26,8 +26,10 @@ public class FitResult : Object {
 }
 
 public class Fit : Object {
-    // Mirrors the Myna policy: NPU first, then the GPU, and the GPU is skipped on battery.
-    public static FitResult check (ModelInfo m, Hardware hw, Catalog catalog, bool gpu_on_battery = false) {
+    // Mirrors the Myna policy: NPU first, then the GPU, on battery too: measured on a laptop with an RTX 4070, Qwen3 8B costs about
+    // 1.3 J a token on the GPU and 6.8 J on the processor (which draws more power and is four times slower).
+    // OCULUS_MODELS_GPU_ON_BATTERY=0 keeps the GPU off on battery.
+    public static FitResult check (ModelInfo m, Hardware hw, Catalog catalog, bool gpu_on_battery = true) {
         var r = place (m, hw, gpu_on_battery);
         if (r.placement == Placement.NONE) {
             var next = m.smaller;
@@ -66,7 +68,7 @@ public class Fit : Object {
             return r;
         }
 
-        bool gpu_allowed = hw.power == PowerSource.AC || gpu_on_battery;
+        bool gpu_allowed = hw.power == PowerSource.AC || (gpu_on_battery && Environment.get_variable ("OCULUS_MODELS_GPU_ON_BATTERY") != "0");
         var vram = hw.best_vram ();
         if (m.supports ("gpu") && vram > 0) {
             if (!gpu_allowed) {
