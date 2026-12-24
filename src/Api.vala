@@ -104,6 +104,9 @@ public class Api : Object {
             b.set_member_name ("download_bytes").add_int_value ((int64) m.download_bytes);
             b.set_member_name ("licence").add_string_value (m.licence);
             b.set_member_name ("redistributable").add_string_value (m.redistributable);
+            b.set_member_name ("devices").begin_array ();
+            foreach (var d in m.devices) b.add_string_value (d);
+            b.end_array ();
             b.set_member_name ("verified").add_boolean_value (m.verified);
             b.set_member_name ("small").add_boolean_value (m.small);
             b.set_member_name ("tools").add_boolean_value (m.tools);

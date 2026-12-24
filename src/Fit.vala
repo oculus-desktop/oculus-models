@@ -88,6 +88,9 @@ public class Fit : Object {
         }
 
         r.placement = Placement.NONE;
+        if (r.reason == "" && m.supports ("npu") && !m.supports ("gpu") && !m.supports ("cpu")) {
+            r.reason = "needs an AI accelerator (NPU), which this PC does not have";
+        }
         if (r.reason == "") r.reason = "not enough memory";
         return r;
     }
