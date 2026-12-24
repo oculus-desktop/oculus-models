@@ -291,6 +291,8 @@ public class Installer : Object {
             info.done = info.total;
             info.speed = 0;
             announce (info);
+            yield Weights.join (dest_dir);
+            if (info.cancelled) throw new InstallError.CANCELLED ("Cancelled.");
             uint8[] manifest;
             FileUtils.get_data (Path.build_filename (tmp, "oci", "manifest.json"), out manifest);
             var digest = Checksum.compute_for_data (ChecksumType.SHA256, manifest);

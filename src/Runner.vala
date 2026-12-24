@@ -192,18 +192,26 @@ public class Runner : Object {
         locked = false;
     }
 
+    // The GGUF file llama-server is given. Most models are one weights layer. A model published as a split GGUF has one layer
+    // per part (named *-00001-of-00003.gguf and so on), which llama.cpp finds by their names, so they are linked under them.
+    // A file the mirror cut into pieces was joined by the installer into a blob named by the whole file's checksum.
     string weights_path (string id) throws Error {
-        var dir = Path.build_filename (store.path_of (id), "oci");
-        var parser = new Json.Parser ();
-        parser.load_from_file (Path.build_filename (dir, "manifest.json"));
-        foreach (var node in parser.get_root ().get_object ().get_array_member ("layers").get_elements ()) {
-            var layer = node.get_object ();
-            if (layer.get_string_member ("mediaType").contains ("weights")) {
-                var digest = layer.get_string_member ("digest");
-                return Path.build_filename (dir, digest.substring (digest.index_of (":") + 1));
+        var oci = Path.build_filename (store.path_of (id), "oci");
+        var files = Weights.of (oci);
+        if (files.length == 0) throw new RunError.NO_WEIGHTS ("%s has no weights", id);
+        if (files.length == 1) return Path.build_filename (oci, files[0].blob);
+        var dir = Path.build_filename (store.path_of (id), "gguf");
+        Store.remove_tree (dir);
+        DirUtils.create_with_parents (dir, 0700);
+        string? first = null;
+        foreach (var f in files) {
+            var link = Path.build_filename (dir, Path.get_basename (f.name));
+            if (FileUtils.symlink (Path.build_filename ("..", "oci", f.blob), link) != 0) {
+                throw new RunError.START_FAILED ("Could not link %s", f.name);
             }
+            if (first == null || link.contains ("-00001-of-")) first = link;
         }
-        throw new RunError.NO_WEIGHTS ("%s has no weights", id);
+        return first;
     }
 
     // An OpenVINO model is an artifact of files named as OpenVINO expects (openvino_model.xml, the tokenizer, and so on),
@@ -255,7 +263,7 @@ public class Runner : Object {
         var sock = Path.build_filename (run_dir, "llama-%s.sock".printf (id));
         FileUtils.unlink (sock);
 
-        var ctx = Environment.get_variable ("OCULUS_MODELS_CONTEXT") ?? "8192";
+        var ctx = Environment.get_variable ("OCULUS_MODELS_CONTEXT") ?? m.context.to_string ();
         var launcher = new SubprocessLauncher (SubprocessFlags.STDOUT_SILENCE);
         Subprocess proc_new;
         if (ov != null) {
@@ -268,8 +276,9 @@ public class Runner : Object {
         } else {
             var path = weights_path (id);
             var binary = Environment.get_variable ("OCULUS_MODELS_LLAMA_SERVER") ?? "llama-server";
-            proc_new = launcher.spawnv ({ binary, "-m", path, "--alias", id, "--host", sock, "--no-webui", "--jinja",
-                                      "-c", ctx, "-ngl", gpu_layers });
+            string[] argv = { binary, "-m", path, "--alias", id, "--host", sock, "--no-webui", "--jinja",
+                             "-c", ctx, "-ngl", gpu_layers };
+            proc_new = launcher.spawnv (argv);
         }
 
         // get_if_exited () may only be asked once the child has exited, so watch for the exit instead
@@ -281,7 +290,9 @@ public class Runner : Object {
         });
 
         var s = (Soup.Session) Object.new (typeof (Soup.Session), "remote-connectable", new UnixSocketAddress (sock), null);
-        for (int i = 0; i < 1200; i++) {
+        // Two minutes, and more for a large model: tens of gigabytes take a while to read from a slow drive
+        var tries = 1200 + (int) (m.download_bytes / GIB) * 100;
+        for (int i = 0; i < tries; i++) {
             if (exited) {
                 throw new RunError.START_FAILED ("The model server for %s stopped while loading", m.name);
             }

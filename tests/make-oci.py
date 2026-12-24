@@ -20,6 +20,21 @@ if len(sys.argv) > 3 and sys.argv[3] == "openvino":
         layer = blob(("not really " + name + "\n").encode() * 10, "application/vnd.oculus.model.weights.v1")
         layer["annotations"] = {"org.opencontainers.image.title": name}
         layers.append(layer)
+elif len(sys.argv) > 3 and sys.argv[3] == "split":
+    # a split GGUF of two files, the first of them cut into three pieces by the mirror
+    parts = [b"first part of the weights\n" * 100, b"second part\n" * 100]
+    layers = []
+    whole = hashlib.sha256(parts[0]).hexdigest()
+    step = len(parts[0]) // 3 + 1
+    for i in range(3):
+        layer = blob(parts[0][i * step:(i + 1) * step], "application/vnd.oculus.model.weights.v1")
+        layer["annotations"] = {"org.opencontainers.image.title": "m-00001-of-00002.gguf",
+                                "org.oculusdesktop.model.part": "%d/3" % (i + 1),
+                                "org.oculusdesktop.model.file.sha256": whole}
+        layers.append(layer)
+    layer = blob(parts[1], "application/vnd.oculus.model.weights.v1")
+    layer["annotations"] = {"org.opencontainers.image.title": "m-00002-of-00002.gguf"}
+    layers.append(layer)
 else:
     body = b"newer weights\n" if len(sys.argv) > 3 and sys.argv[3] == "v2" else b"not really weights\n"
     layers = [blob(body * 100, "application/vnd.oculus.model.weights.v1")]

@@ -96,6 +96,23 @@ if [ -e /dev/accel ] && [ -n "$(ls -A /dev/accel 2>/dev/null)" ]; then
 fi
 sleep 4
 
+# A split GGUF with a file the mirror cut into pieces: joined at install, linked under the part names, with the model's context
+python3 -I "$here/make-oci.py" "$work/src/split" stable split || exit 1
+call Install split >/dev/null || fail "install split"
+blobs="$work/store/split/oci"
+[ "$(ls "$blobs" | grep -c '^[0-9a-f]\{64\}$')" -le 3 ] || fail "pieces left behind: $(ls "$blobs")"
+out=$(chat '{"model":"split","messages":[{"role":"user","content":"parts"}]}')
+echo "$out" | grep -q 'echo:parts' || fail "split model failed: $out"
+grep -q "^split m-00001-of-00002.gguf first=2600 second=1200" "$FAKE_LOG" || fail "split parts not linked: $(cat "$FAKE_LOG")"
+grep -q "^context=32768" "$FAKE_LOG" || fail "the model's context was not used: $(cat "$FAKE_LOG")"
+grep -q "^context=8192" "$FAKE_LOG" || fail "the default context changed: $(cat "$FAKE_LOG")"
+out=$(curl -s --max-time 5 --unix-socket "$work/run/api.sock" http://localhost/oculus/v1/models)
+echo "$out" | grep -q '"debug_rank":20' || fail "debug_rank missing from the model list: $out"
+[ "$(echo "$out" | grep -o '"debug_rank"' | wc -l)" = 1 ] || fail "debug_rank on a model without one: $out"
+out=$(curl -s --max-time 5 --unix-socket "$work/run/api.sock" http://localhost/oculus/v1/catalog)
+echo "$out" | grep -q '"context":32768,"debug_rank":20' || fail "catalog lacks context and debug_rank: $out"
+sleep 4
+
 # Quitting stops the model server too
 kill $pid; wait $pid 2>/dev/null
 [ "$(grep -c '^stop' "$FAKE_LOG")" = "$(grep -c '^start' "$FAKE_LOG")" ] || fail "model server left running at exit: $(cat "$FAKE_LOG")"

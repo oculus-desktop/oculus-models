@@ -19,6 +19,26 @@ Hardware laptop () {
     return hw;
 }
 
+// A PC with a card of the size its box says, which reports a little less, and as much memory less what firmware takes
+string best_debugger (int vram_gb, int ram_gb) {
+    var hw = new Hardware ();
+    hw.ram_bytes = (uint64) ((ram_gb - 2) * GIB);
+    if (vram_gb > 0) {
+        var g = new Gpu ();
+        g.name = "card"; g.vendor = "nvidia"; g.vram_bytes = (vram_gb * 1024UL - 8) * 1024 * 1024;
+        hw.gpus.add (g);
+    }
+    var best = "";
+    var rank = -1;
+    foreach (var m in c.models) {
+        if (m.debug_rank_on (hw) > rank && Fit.check (m, hw, c).placement != Placement.NONE) {
+            rank = m.debug_rank_on (hw);
+            best = m.id;
+        }
+    }
+    return best;
+}
+
 Placement place (Catalog c, string id, Hardware hw, bool gpu_on_battery = false) {
     return Fit.check (c.find (id), hw, c, gpu_on_battery).placement;
 }
@@ -54,6 +74,17 @@ int main (string[] args) {
         assert (place (c, "flux2-klein-4b", hw) == Placement.GPU_OFFLOAD);
         assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
         assert (place (c, "devstral-small-2", hw) == Placement.GPU_OFFLOAD);
+    });
+
+    Test.add_func ("/fit/debugging-tiers", () => {
+        // The model Feedback would offer: the highest debug_rank that is given on this PC and can run there
+        assert (best_debugger (4, 16) == "");
+        assert (best_debugger (8, 16) == "qwen3.5-9b");
+        assert (best_debugger (12, 32) == "gemma-4-12b");
+        assert (best_debugger (16, 32) == "gemma-4-12b");
+        assert (best_debugger (16, 64) == "qwen4-35b-a3b");
+        assert (best_debugger (24, 64) == "qwen3.8-27b");
+        assert (best_debugger (0, 64) == "");
     });
 
     Test.add_func ("/fit/layers", () => {

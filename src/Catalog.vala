@@ -21,12 +21,23 @@ public class ModelInfo : Object {
     // answers in text only. The catalog may say otherwise with "tools".
     public bool tools { get; set; default = false; }
     public string? smaller { get; set; }
+    // The context llama-server gives the model, in tokens. The memory numbers above are measured at this size.
+    public int context { get; set; default = 8192; }
+    // How good the model is at investigating a bug report (higher is better); -1 for a model that is not offered for that
+    public int debug_rank { get; set; default = -1; }
+    // The least graphics memory at which debug_rank applies, so a smaller card is not offered it to investigate with
+    public uint64 debug_min_vram_bytes { get; set; }
     // The stable-diffusion.cpp recipe for image and video models (its id for the model family)
     public string? recipe { get; set; }
     // The fill-in-the-middle tokens of a completion model, "" for other models
     public string fim_prefix { get; set; default = ""; }
     public string fim_suffix { get; set; default = ""; }
     public string fim_middle { get; set; default = ""; }
+
+    // debug_rank on this PC, or -1 when it is not offered here
+    public int debug_rank_on (Hardware hw) {
+        return hw.best_vram () >= debug_min_vram_bytes ? debug_rank : -1;
+    }
 
     public bool supports (string device) {
         foreach (var d in devices) {
@@ -73,6 +84,9 @@ public class Catalog : Object {
             m.small = o.has_member ("small") && o.get_boolean_member ("small");
             m.tools = o.has_member ("tools") ? o.get_boolean_member ("tools")
                 : (m.kind == "chat" || m.kind == "coding") && !(m.devices.length == 1 && m.devices[0] == "npu");
+            if (o.has_member ("context")) m.context = (int) o.get_int_member ("context");
+            if (o.has_member ("debug_rank")) m.debug_rank = (int) o.get_int_member ("debug_rank");
+            if (o.has_member ("debug_min_vram_gib")) m.debug_min_vram_bytes = gib (o, "debug_min_vram_gib");
             m.smaller = o.has_member ("smaller") ? o.get_string_member ("smaller") : null;
             m.recipe = o.has_member ("recipe") ? o.get_string_member ("recipe") : m.id;
             if (o.has_member ("fim")) {

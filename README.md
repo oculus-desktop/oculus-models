@@ -34,6 +34,16 @@ Flatpak reaches it only with `--filesystem=xdg-run/oculus-models`.
   `oculus-models.service` (a user unit, `Type=dbus`) is what systemd runs. It is not started at sign-in. Checked by
   installing to a prefix and calling `GetHardware` on a private session bus with no daemon running.
 
+## Context, debugging rank and large models
+- A catalog entry's `context` is the context size in tokens its server is started with (default 8192). Its `vram_gib` and
+  `ram_gib` are what it needs **at that size**, so the fit check counts it. `OCULUS_MODELS_CONTEXT` still overrides all.
+- `debug_rank` (a whole number, higher is better) marks a model as good enough to investigate a bug report; absent means
+  it is not offered for that.
+  `debug_min_vram_gib` withholds it on a PC with less graphics memory, so each model stays in its hardware tier. Both `context` and `debug_rank` are in `GET /oculus/v1/catalog` and `GET /oculus/v1/models`.
+  The ranks and hardware tiers come from the evaluation recorded in ADR 0041.
+- A split GGUF is one weights layer per part; the parts are linked under their names and llama.cpp gets the first. A file
+  the mirror cut into several layers (`org.oculusdesktop.model.part`) is joined and checksummed after the download.
+
 ## Music
 
 `POST /oculus/v1/music/generate` on the API socket makes a track with acestep.cpp's `ace-server` (`OCULUS_MODELS_ACE_SERVER`

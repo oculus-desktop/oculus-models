@@ -114,6 +114,9 @@ public class Api : Object {
             b.set_member_name ("verified").add_boolean_value (m.verified);
             b.set_member_name ("small").add_boolean_value (m.small);
             b.set_member_name ("tools").add_boolean_value (m.tools);
+            b.set_member_name ("context").add_int_value (m.context);
+            var rank = m.debug_rank_on (hardware);
+            if (rank >= 0) b.set_member_name ("debug_rank").add_int_value (rank);
             b.set_member_name ("fit");
             b.add_value (Fit.result_json (m, fit));
             b.end_object ();
