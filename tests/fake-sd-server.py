@@ -1,6 +1,10 @@
 #!/usr/bin/python3 -I
 """Stands in for sd-server in the image test: capabilities, an async img_gen job and its polling."""
-import base64, http.server, json, os, signal, sys
+import base64, ctypes, http.server, json, os, signal, sys
+
+# Never outlive the daemon that started it, even one that crashed or was killed. SIGKILL, so no "stop" is noted and the
+# tests that count clean stops still fail when the daemon leaves a server running. (1 is PR_SET_PDEATHSIG.)
+ctypes.CDLL(None).prctl(1, signal.SIGKILL)
 
 args = sys.argv[1:]
 model_dir = args[args.index("--model-dir") + 1]

@@ -9,7 +9,7 @@ id=${OCULUS_TEST_MIRROR:-}
 for c in skopeo gdbus python3 jq; do command -v $c >/dev/null || { echo "$c not installed"; exit 77; }; done
 catalog="$here/../data/catalog.json"
 
-work=$(mktemp -d); trap 'kill $pid 2>/dev/null; rm -rf "$work"' EXIT
+work=$(mktemp -d); trap 'kill $pid 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$work"' EXIT
 fail() { echo "FAIL: $1"; exit 1; }
 ref=docker://ghcr.io/oculus-desktop/models/$id:stable
 

@@ -7,7 +7,7 @@ command -v skopeo >/dev/null || { echo "skopeo not installed"; exit 77; }
 command -v gdbus >/dev/null || { echo "gdbus not installed"; exit 77; }
 command -v curl >/dev/null || { echo "curl not installed"; exit 77; }
 
-work=$(mktemp -d); trap 'kill $pid 2>/dev/null; rm -rf "$work"' EXIT
+work=$(mktemp -d); trap 'kill $pid 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$work"' EXIT
 python3 -I "$here/make-oci.py" "$work/src/tiny" stable || exit 1
 mkdir -p "$work/src/locked" && python3 -I "$here/make-oci.py" "$work/src/locked" stable
 

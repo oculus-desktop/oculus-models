@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """End to end: the real oculus-modelsd against fake provider servers and a fake Secret Service, on a private session bus
 (run under dbus-run-session). Usage: cloud-test.py <oculus-modelsd> <tests dir>. Only synthetic keys are used."""
-import http.client, json, os, socket, subprocess, sys, tempfile, time
+import atexit, http.client, json, os, socket, subprocess, sys, tempfile, time
 
 daemon, here = sys.argv[1], sys.argv[2]
 work = tempfile.mkdtemp()
 procs = []
 fails = []
+
+@atexit.register
+def stop_procs():   # also after an exception or an early exit
+    for p in reversed(procs): p.terminate()
+    for p in reversed(procs):
+        try: p.wait(15)
+        except subprocess.TimeoutExpired: p.kill()
 
 def check(name, ok, detail=""):
     print(("ok   " if ok else "FAIL ") + name + ("" if ok else "  " + str(detail)))
@@ -207,6 +214,5 @@ check("no prompt in the daemon log", "secret mail" not in logtext and "tool plea
 check("no key or prompt in anything the service answered or any error it raised", not any("fake-key" in t for t in SEEN), [t[:120] for t in SEEN if "fake-key" in t])
 check("no key in the keyring's labels or attributes", "fake-key" not in open(work + "/secrets.dump").read())
 
-for p in procs: p.terminate()
 print("FAILED: %s" % fails if fails else "all passed")
 sys.exit(1 if fails else 0)

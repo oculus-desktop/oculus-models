@@ -3,7 +3,7 @@
 set -u
 daemon=$1; here=$2
 for tool in gdbus curl; do command -v $tool >/dev/null || { echo "$tool not installed"; exit 77; }; done
-work=$(mktemp -d); trap 'kill $pid 2>/dev/null; rm -rf "$work"' EXIT
+work=$(mktemp -d); trap 'kill $pid 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$work"' EXIT
 OCULUS_MODELS_AI_ENABLED=0 "$daemon" --catalog "$here/test-catalog.json" --socket "$work/run/api.sock" --store "$work/store" 2>"$work/log" &
 pid=$!
 for i in $(seq 50); do [ -S "$work/run/api.sock" ] && break; sleep 0.1; done

@@ -8,7 +8,7 @@ daemon=$1; here=$2
 for c in skopeo gdbus curl python3; do command -v $c >/dev/null || { echo "$c not installed"; exit 77; }; done
 
 work=$(mktemp -d)
-trap 'kill $pid $reg $mon 2>/dev/null; rm -rf "$work"' EXIT
+trap 'kill $pid $reg $mon 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$work"' EXIT
 python3 -I "$here/slow-registry.py" "$work/port" 6000000 1000000 pic tiny &
 reg=$!
 for i in $(seq 50); do [ -s "$work/port" ] && break; sleep 0.1; done

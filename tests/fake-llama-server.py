@@ -1,6 +1,10 @@
 #!/usr/bin/python3 -I
 """Stands in for llama-server in the run test: same flags, a private Unix socket, /health and chat completions."""
-import http.server, json, os, signal, socketserver, sys
+import ctypes, http.server, json, os, signal, socketserver, sys
+
+# Never outlive the daemon that started it, even one that crashed or was killed. SIGKILL, so no "stop" is noted and the
+# tests that count clean stops still fail when the daemon leaves a server running. (1 is PR_SET_PDEATHSIG.)
+ctypes.CDLL(None).prctl(1, signal.SIGKILL)
 
 args = sys.argv[1:]
 openvino = "--listen" in args   # started as oculus-models-openvino, not llama-server

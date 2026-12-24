@@ -5,7 +5,7 @@ set -u
 daemon=$1; here=$2
 for tool in skopeo gdbus curl python3 file; do command -v $tool >/dev/null || { echo "$tool not installed"; exit 77; }; done
 
-work=$(mktemp -d); trap 'kill $pid 2>/dev/null; rm -rf "$work"' EXIT
+work=$(mktemp -d); trap 'kill $pid 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$work"' EXIT
 python3 -I "$here/make-image-oci.py" "$work/src/pic" stable || exit 1
 python3 -I "$here/make-image-oci.py" "$work/src/vid" stable || exit 1
 export FAKE_LOG="$work/fake.log"

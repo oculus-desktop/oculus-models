@@ -4,7 +4,7 @@
 set -u
 daemon=$1; here=$2
 command -v python3 >/dev/null || exit 77
-pid=""; work=$(mktemp -d); trap 'kill $pid 2>/dev/null; rm -rf "$work"' EXIT
+pid=""; work=$(mktemp -d); trap 'kill $pid 2>/dev/null; wait $pid 2>/dev/null; rm -rf "$work"' EXIT
 start() {
     [ -n "$pid" ] && { kill $pid 2>/dev/null; wait $pid 2>/dev/null; }
     rm -f "$work/run/api.sock"
