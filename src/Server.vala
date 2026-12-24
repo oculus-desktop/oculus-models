@@ -8,6 +8,7 @@ public class Server : Object {
     public Proxy? proxy { get; set; default = null; }
     public Music? music { get; set; default = null; }
     public Image? images { get; set; default = null; }
+    public Installer? installer { get; set; default = null; }
     public Prefs prefs { get; set; default = new Prefs (); }
     public Cloud? cloud { get; set; default = null; }
 
@@ -206,9 +207,9 @@ public class Server : Object {
             msg.set_status (200, null);
             msg.set_response (content_type, Soup.MemoryUse.COPY, audio.get_data ());
         } catch (MusicError.NO_MODEL e) {
-            error_reply (msg, 404, e.message);
+            not_found_or_installing (msg, e.message, { "music" });
         } catch (MusicError.NOT_INSTALLED e) {
-            error_reply (msg, 404, e.message);
+            not_found_or_installing (msg, e.message, { "music" });
         } catch (Json.ParserError e) {
             error_reply (msg, 400, "The request body is not valid JSON.");
         } catch (Error e) {
@@ -227,9 +228,9 @@ public class Server : Object {
             msg.set_status (200, null);
             msg.set_response (content_type, Soup.MemoryUse.COPY, picture.get_data ());
         } catch (ImageError.NO_MODEL e) {
-            error_reply (msg, 404, e.message);
+            not_found_or_installing (msg, e.message, { video ? "video" : "image" });
         } catch (ImageError.NOT_INSTALLED e) {
-            error_reply (msg, 404, e.message);
+            not_found_or_installing (msg, e.message, { video ? "video" : "image" });
         } catch (ImageError.BAD_REQUEST e) {
             error_reply (msg, 400, e.message);
         } catch (Json.ParserError e) {
@@ -238,6 +239,26 @@ public class Server : Object {
             error_reply (msg, 503, e.message);
         }
         msg.unpause ();
+    }
+
+    // "Not installed" is never the answer while the model is being installed: that is a 409 saying so, and the client
+    // follows the install at /oculus/v1/installs
+    void not_found_or_installing (Soup.ServerMessage msg, string message, string[] kinds) {
+        var installing = installer != null ? installer.installing_of_kind (kinds) : null;
+        if (installing == null) {
+            error_reply (msg, 404, message);
+            return;
+        }
+        var b = new Json.Builder ();
+        b.begin_object ().set_member_name ("error").begin_object ();
+        b.set_member_name ("message").add_string_value ("The model is still being installed.");
+        b.set_member_name ("type").add_string_value ("model_installing");
+        b.set_member_name ("installing").add_string_value (installing);
+        b.end_object ().end_object ();
+        var gen = new Json.Generator ();
+        gen.root = b.get_root ();
+        msg.set_status (409, null);
+        msg.set_response ("application/json", Soup.MemoryUse.COPY, gen.to_data (null).data);
     }
 
     void error_reply (Soup.ServerMessage msg, uint status, string message) {

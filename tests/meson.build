@@ -18,6 +18,15 @@ endif
 
 if dbus_run_session.found()
     test(
+        'progress',
+        dbus_run_session,
+        args: ['--', find_program('bash'), files('progress-test.sh'), daemon, meson.current_source_dir()],
+        timeout: 90,
+    )
+endif
+
+if dbus_run_session.found()
+    test(
         'run',
         dbus_run_session,
         args: ['--', find_program('bash'), files('run-test.sh'), daemon, meson.current_source_dir()],

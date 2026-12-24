@@ -6,6 +6,7 @@ namespace OculusModels {
 public class Proxy : Object {
     public Runner runner { get; construct; }
     public Cloud? cloud { get; set; default = null; }
+    public Installer? installer { get; set; default = null; }
 
     public Proxy (Runner runner) {
         Object (runner: runner);
@@ -47,6 +48,13 @@ public class Proxy : Object {
         }
 
         var id = runner.resolve (requested);
+        if (id == null && installer != null) {
+            var installing = installer.installing_of_kind ({ "chat", "coding" });
+            if (installing != null) {
+                fail (msg, 409, "A model is still being installed. Look at /oculus/v1/installs.", "model_installing");
+                return;
+            }
+        }
         if (id == null) {
             fail (msg, 404, "Name an installed model in \"model\".", "model_not_found");
             return;
@@ -64,6 +72,10 @@ public class Proxy : Object {
         try {
             session = yield runner.acquire (id);
         } catch (RunError.NOT_INSTALLED e) {
+            if (installer != null && installer.installing (id)) {
+                fail (msg, 409, "%s is still being installed. Look at /oculus/v1/installs.".printf (id), "model_installing");
+                return;
+            }
             fail (msg, 404, e.message, "model_not_found");
             return;
         } catch (Error e) {

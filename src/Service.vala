@@ -12,6 +12,8 @@ public class Service : Object {
     Cloud cloud;
 
     public signal void install_state (string id, string state, string message);
+    // How far an install has got: the model's id and the install as JSON (the same object /oculus/v1/installs lists)
+    public signal void install_progress (string id, string json);
     // The model loaded in memory changed: its id and the device it runs on, both empty when nothing is loaded
     public signal void loaded_changed (string id, string device);
 
@@ -27,6 +29,7 @@ public class Service : Object {
         this.installer = installer;
         this.store = store;
         installer.state_changed.connect ((id, state, message) => install_state (id, state, message));
+        installer.progress.connect ((id, json) => install_progress (id, json));
     }
 
     public string get_hardware () throws DBusError, IOError {
@@ -91,6 +94,42 @@ public class Service : Object {
         } catch (Error e) {
             throw new DBusError.FAILED ("%s", e.message);
         }
+    }
+
+    // Starts an install and returns at once, so a caller never waits (and never times out) on a download. Asking again
+    // while the model is installing joins that install. Follow it with GetInstalls, the InstallProgress signal or the
+    // /oculus/v1/installs route.
+    public void start_install (string id) throws DBusError, IOError {
+        check_download ();
+        try {
+            installer.start (id);
+        } catch (Error e) {
+            throw new DBusError.FAILED ("%s", e.message);
+        }
+    }
+
+    // Starts replacing an installed model with the mirror's newer copy and returns at once, like StartInstall
+    public void start_update (string id) throws DBusError, IOError {
+        check_download ();
+        try {
+            if (!store.is_installed (id)) throw new InstallError.NOT_INSTALLED ("%s is not installed", id);
+            installer.start (id, true);
+        } catch (Error e) {
+            throw new DBusError.FAILED ("%s", e.message);
+        }
+    }
+
+    public void cancel_install (string id) throws DBusError, IOError {
+        try {
+            installer.cancel (id);
+        } catch (Error e) {
+            throw new DBusError.FAILED ("%s", e.message);
+        }
+    }
+
+    // Every install the service knows of, as JSON: {"installs":[{id, name, state, done, total, speed, message}]}
+    public string get_installs () throws DBusError, IOError {
+        return installer.installs_json ();
     }
 
     // The installed models the mirror has a newer copy of, as a JSON array (see Installer.updates_available).

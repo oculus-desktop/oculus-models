@@ -66,6 +66,9 @@ int main (string[] args) {
     message ("Listening on %s", server.socket_path);
 
     var installer = new Installer (catalog, hardware, store);
+    api.installer = installer;
+    server.installer = installer;
+    server.proxy.installer = installer;
     var service = new Service (api, installer, store, runner, music, images, cloud);
     uint bus_id = 0;
     try {

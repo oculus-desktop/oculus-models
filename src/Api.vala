@@ -5,6 +5,7 @@ public class Api : Object {
     public Hardware hardware { get; construct; }
     public Catalog catalog { get; construct; }
     public Store store { get; construct; }
+    public Installer? installer { get; set; default = null; }
 
     public Api (Hardware hardware, Catalog catalog, Store store) {
         Object (hardware: hardware, catalog: catalog, store: store);
@@ -22,6 +23,9 @@ public class Api : Object {
                     return 200;
                 case "/oculus/v1/status":
                     body = "{\"enabled\":%s}".printf (Enabled.get () ? "true" : "false");
+                    return 200;
+                case "/oculus/v1/installs":
+                    body = installer != null ? installer.installs_json () : "{\"installs\":[]}";
                     return 200;
                 case "/oculus/v1/hardware":
                     body = generate (hardware.to_json ());
