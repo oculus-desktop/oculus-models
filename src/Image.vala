@@ -281,18 +281,30 @@ public class Image : Object {
         var port = free_port ();
         string binary;
         string[] extra = {};
+        var cpu_binary = Environment.get_variable ("OCULUS_MODELS_SD_SERVER") ?? "sd-server";
+        var cuda_binary = Environment.get_variable ("OCULUS_MODELS_SD_SERVER_CUDA") ?? "sd-server-cuda";
         if (fit.placement == Placement.CPU) {
-            binary = Environment.get_variable ("OCULUS_MODELS_SD_SERVER") ?? "sd-server";
+            binary = cpu_binary;
             loaded_device = "cpu";
-        } else {
+        } else if (Tools.locate (cuda_binary) != null) {
             // The CUDA build is a separate program: the project does not make CUDA a loadable module
-            binary = Environment.get_variable ("OCULUS_MODELS_SD_SERVER_CUDA") ?? "sd-server-cuda";
+            binary = cuda_binary;
             loaded_device = fit.placement == Placement.GPU_OFFLOAD ? "gpu-offload" : "gpu";
             if (fit.placement == Placement.GPU_OFFLOAD) extra += "--offload-to-cpu";
+        } else {
+            // Without the CUDA program the processor build still makes the picture, slowly
+            binary = cpu_binary;
+            loaded_device = "cpu";
+            warning ("%s is not installed; %s runs on the processor", cuda_binary, m.name);
+        }
+        if (Tools.locate (binary) == null) {
+            throw new ImageError.START_FAILED ("Picture and video generation is not installed on this PC (the program %s is missing; it comes with the stable-diffusion-cpp package)", binary);
         }
         string[] argv = { binary, "--model-dir", dir, "--listen-ip", "127.0.0.1", "--listen-port", port.to_string () };
         foreach (var e in extra) argv += e;
-        proc = new SubprocessLauncher (SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE).spawnv (argv);
+        proc = new SubprocessLauncher (SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE).spawnv (argv);
+        var tail = new Tail ();
+        tail.follow (proc);
 
         var child = proc;
         bool exited = false;
@@ -308,7 +320,8 @@ public class Image : Object {
         for (int i = 0; i < 600; i++) {
             if (exited) {
                 proc = null;
-                throw new ImageError.START_FAILED ("The image server for %s stopped while starting", m.name);
+                var why = tail.reason ();
+                throw new ImageError.START_FAILED ("The image server for %s stopped while starting%s", m.name, why != "" ? ": " + why : "");
             }
             try {
                 var msg = new Soup.Message ("GET", base_url + "/sdcpp/v1/capabilities");

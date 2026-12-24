@@ -73,3 +73,16 @@ sleep 4
 grep -q '^stop' "$FAKE_LOG" || fail "idle server not stopped"
 out=$(call GetLoaded); echo "$out" | grep -q "'pic'" && fail "still reported loaded after idle"
 echo OK
+
+# Neither picture program installed: the answer names what is missing instead of a raw exec error
+kill $pid 2>/dev/null; wait $pid 2>/dev/null
+OCULUS_MODELS_SD_SERVER="/nonexistent/sd-server" OCULUS_MODELS_SD_SERVER_CUDA="/nonexistent/sd-server-cuda" \
+OCULUS_MODELS_SOURCE_PREFIX="oci:$work/src/" "$daemon" --catalog "$here/test-catalog.json" \
+    --socket "$work/run2/api.sock" --store "$work/store" 2>"$work/log2" &
+pid=$!
+for i in $(seq 50); do [ -S "$work/run2/api.sock" ] && break; sleep 0.1; done
+sleep 0.3
+out=$(curl -s --max-time 30 --unix-socket "$work/run2/api.sock" -w ' [%{http_code}]' -H 'Content-Type: application/json' \
+    -d '{"prompt":"a cat"}' http://localhost/oculus/v1/images/generate)
+echo "$out" | grep -q '\[503\]' || fail "missing program was not a 503: $out"
+echo "$out" | grep -q 'stable-diffusion-cpp' || fail "missing program not named: $out"

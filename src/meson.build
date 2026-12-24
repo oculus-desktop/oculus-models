@@ -14,6 +14,7 @@ models_sources = files(
     'Hardware.vala',
     'Catalog.vala',
     'Fit.vala',
+    'Tools.vala',
     'Store.vala',
     'ModelList.vala',
     'Api.vala',

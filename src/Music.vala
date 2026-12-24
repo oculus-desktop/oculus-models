@@ -234,12 +234,17 @@ public class Music : Object {
         var dir = models_dir (id);
         var port = free_port ();
         var binary = Environment.get_variable ("OCULUS_MODELS_ACE_SERVER") ?? "ace-server";
+        if (Tools.locate (binary) == null) {
+            throw new MusicError.START_FAILED ("Music generation is not installed on this PC (the program %s is missing; it comes with the acestep-cpp package)", binary);
+        }
         string[] argv = { binary, "--models", dir, "--host", "127.0.0.1", "--port", port.to_string () };
         if (fit.placement == Placement.CPU) {
             argv += "--device";
             argv += "CPU";
         }
-        proc = new SubprocessLauncher (SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_SILENCE).spawnv (argv);
+        proc = new SubprocessLauncher (SubprocessFlags.STDOUT_SILENCE | SubprocessFlags.STDERR_PIPE).spawnv (argv);
+        var tail = new Tail ();
+        tail.follow (proc);
 
         var child = proc;
         bool exited = false;
@@ -253,7 +258,8 @@ public class Music : Object {
         for (int i = 0; i < 600; i++) {
             if (exited) {
                 proc = null;
-                throw new MusicError.START_FAILED ("The music server for %s stopped while starting", m.name);
+                var why = tail.reason ();
+                throw new MusicError.START_FAILED ("The music server for %s stopped while starting%s", m.name, why != "" ? ": " + why : "");
             }
             try {
                 var msg = new Soup.Message ("GET", base_url + "/health");
