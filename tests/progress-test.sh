@@ -26,6 +26,15 @@ call() { gdbus call --session --dest com.oculusdesktop.Models1 --object-path /co
     --method com.oculusdesktop.Models1."$1" "${@:2}" 2>&1; }
 api() { curl -s --unix-socket "$work/run/api.sock" "$@"; }
 fail() { echo "FAIL: $1"; cat "$work/log"; exit 1; }
+# How many processes have this text in their command line (pgrep is not in the build chroot)
+count_procs() {
+    local n=0 c
+    for c in /proc/[0-9]*/cmdline; do
+        [ "$c" = "/proc/$$/cmdline" ] && continue
+        tr '\0' ' ' < "$c" 2>/dev/null | grep -qF -- "$1" && n=$((n + 1))
+    done
+    echo "$n"
+}
 field() { python3 -I -c 'import json,sys; d=[i for i in json.load(sys.stdin)["installs"] if i["id"]==sys.argv[1]]; print(d[0][sys.argv[2]] if d else "")' "$1" "$2"; }
 
 gdbus monitor --session --dest com.oculusdesktop.Models1 > "$work/signals" 2>&1 &
@@ -61,7 +70,7 @@ speed=$(api http://localhost/oculus/v1/installs | field pic speed)
 j1=$!
 out=$(call StartInstall pic) || fail "second StartInstall failed: $out"
 echo "$out" | grep -qi "busy\|already being" && fail "a second request must join, not fail: $out"
-[ "$(pgrep -f -c "skopeo copy docker://127.0.0.1:$port/pic")" = 1 ] || fail "expected one download of pic, found $(pgrep -f -c "skopeo copy docker://127.0.0.1:$port/pic")"
+[ "$(count_procs "skopeo copy docker://127.0.0.1:$port/pic")" = 1 ] || fail "expected one download of pic, found $(count_procs "skopeo copy docker://127.0.0.1:$port/pic")"
 [ "$(ls -d "$work/store"/.tmp-* | wc -l)" = 1 ] || fail "expected one temporary folder"
 
 # "not installed" is not the answer while it installs
@@ -101,7 +110,7 @@ call CancelInstall tiny | grep -qi "error" && fail "cancel failed"
 sleep 0.5
 [ "$(api http://localhost/oculus/v1/installs | field tiny state)" = "" ] || fail "a cancelled install should not stay listed"
 [ ! -e "$work/store/.tmp-tiny" ] || fail "cancelled install left files"
-[ "$(pgrep -f -c "skopeo copy docker://127.0.0.1:$port/tiny")" = 0 ] || fail "the download kept running"
+[ "$(count_procs "skopeo copy docker://127.0.0.1:$port/tiny")" = 0 ] || fail "the download kept running"
 grep -q '"state":"cancelled"' "$work/signals" || fail "no cancelled signal"
 call CancelInstall tiny | grep -qi "not being installed" || fail "cancelling nothing should say so"
 
