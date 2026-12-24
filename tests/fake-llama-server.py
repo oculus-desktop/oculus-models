@@ -35,6 +35,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_json(200, {"status": "ok"}) if self.path == "/health" else self.send_json(404, {})
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path.startswith("/v1/messages"):
+            return self.send_json(200, {"type": "message", "role": "assistant", "content": [{"type": "text", "text": "messages:" + self.path}]})
+        if self.path.startswith("/v1/responses"):
+            return self.send_json(200, {"object": "response", "output": [{"type": "message", "content": [{"type": "output_text", "text": "responses:" + self.path}]}]})
         text = body["messages"][-1]["content"]
         if body.get("stream"):
             self.send_response(200)

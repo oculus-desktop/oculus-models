@@ -13,7 +13,14 @@ public class Proxy : Object {
     }
 
     public static bool handles (string method, string path) {
-        return method == "POST" && (path == "/v1/chat/completions" || path == "/v1/completions");
+        return method == "POST" && (path == "/v1/chat/completions" || path == "/v1/completions" || is_agent_protocol (path));
+    }
+
+    // The wire formats coding agents speak: Claude Code calls the Anthropic Messages API, Codex the OpenAI Responses API.
+    // llama-server serves both itself, so they go through like chat does (a model run by the OpenVINO helper has neither,
+    // and answers 404).
+    public static bool is_agent_protocol (string path) {
+        return path == "/v1/messages" || path == "/v1/messages/count_tokens" || path == "/v1/responses" || path == "/v1/responses/input_tokens";
     }
 
     public async void forward (Soup.ServerMessage msg, string path) {

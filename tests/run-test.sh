@@ -75,6 +75,18 @@ out=$(chat '{"model":"npu-tiny",'"$tools"',"messages":[{"role":"user","content":
 echo "$out" | grep -q 'tools_unsupported' && echo "$out" | grep -q '\[400\]' || fail "a tool request to a text-only model was not refused: $out"
 out=$(chat '{"model":"npu-tiny","tools":[],"messages":[{"role":"user","content":"no tools"}]}')
 echo "$out" | grep -q '\[200\]' || fail "an empty tools list was refused: $out"
+# The formats coding agents speak reach llama-server as they are (Claude Code: Messages, Codex: Responses)
+post() { curl -s --max-time 20 --unix-socket "$work/run/api.sock" -w ' [%{http_code}]' -H 'Content-Type: application/json' -d "$2" "http://localhost$1"; }
+out=$(post /v1/messages '{"model":"tiny","max_tokens":8,"messages":[{"role":"user","content":"hi"}]}')
+echo "$out" | grep -q 'messages:/v1/messages' || fail "Messages request not passed on: $out"
+out=$(post /v1/messages/count_tokens '{"model":"tiny","messages":[{"role":"user","content":"hi"}]}')
+echo "$out" | grep -q 'messages:/v1/messages/count_tokens' || fail "count_tokens not passed on: $out"
+out=$(post /v1/responses '{"model":"tiny","input":"hi"}')
+echo "$out" | grep -q 'responses:/v1/responses' || fail "Responses request not passed on: $out"
+out=$(post /v1/messages '{"model":"tiny","max_tokens":8,"tools":[{"name":"f","input_schema":{"type":"object"}}],"messages":[{"role":"user","content":"hi"}]}')
+echo "$out" | grep -q '\[200\]' || fail "a tool request in Messages form to a tool model failed: $out"
+out=$(post /v1/messages '{"model":"npu-tiny","max_tokens":8,"tools":[{"name":"f","input_schema":{"type":"object"}}],"messages":[{"role":"user","content":"hi"}]}')
+echo "$out" | grep -q 'tools_unsupported' || fail "Messages tools to a text-only model not refused: $out"
 out=$(chat '{"model":"npu-tiny","messages":[{"role":"user","content":"ov"}]}')
 echo "$out" | grep -q 'echo:ov' || fail "openvino model failed: $out"
 grep -Eq "^start openvino=npu-tiny device=(NPU|CPU|GPU) files=3" "$FAKE_LOG" || fail "openvino helper not started: $(cat "$FAKE_LOG")"
