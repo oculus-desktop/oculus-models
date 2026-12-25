@@ -56,86 +56,88 @@ int main (string[] args) {
 
     Test.add_func ("/fit/desktop", () => {
         var hw = desktop ();
-        assert (place (c, "qwen3-4b-npu", hw) == Placement.NPU);
-        assert (place (c, "devstral-small-2", hw) == Placement.GPU_OFFLOAD);
-        assert (place (c, "z-image-turbo", hw) == Placement.GPU);
+        assert_cmpint (place (c, "qwen3-4b-npu", hw), CompareOperator.EQ, Placement.NPU);
+        assert_cmpint (place (c, "devstral-small-2", hw), CompareOperator.EQ, Placement.GPU_OFFLOAD);
+        assert_cmpint (place (c, "z-image-turbo", hw), CompareOperator.EQ, Placement.GPU);
         // 16 GiB nominal against a 15.9 GiB card: even the desktop offloads a little for video.
-        assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
+        assert_cmpint (place (c, "wan-2.2-ti2v-5b", hw), CompareOperator.EQ, Placement.GPU_OFFLOAD);
     });
 
     Test.add_func ("/fit/laptop", () => {
         var hw = laptop ();
         // No NPU on the laptop. The music model needs 3 GiB, so it fits the 8 GiB card; the larger image and video models offload.
         // The NPU model has nowhere else to run
-        assert (place (c, "qwen3-4b-npu", hw) == Placement.NONE);
+        assert_cmpint (place (c, "qwen3-4b-npu", hw), CompareOperator.EQ, Placement.NONE);
         // and it says why, not "not enough memory"
-        assert (Fit.check (c.find ("qwen3-4b-npu"), hw, c).reason.contains ("NPU"));
-        assert (place (c, "ace-step-1.5-turbo", hw) == Placement.GPU);
-        assert (place (c, "flux2-klein-4b", hw) == Placement.GPU_OFFLOAD);
-        assert (place (c, "wan-2.2-ti2v-5b", hw) == Placement.GPU_OFFLOAD);
-        assert (place (c, "devstral-small-2", hw) == Placement.GPU_OFFLOAD);
+        assert_true (Fit.check (c.find ("qwen3-4b-npu"), hw, c).reason.contains ("NPU"));
+        assert_cmpint (place (c, "ace-step-1.5-turbo", hw), CompareOperator.EQ, Placement.GPU);
+        assert_cmpint (place (c, "flux2-klein-4b", hw), CompareOperator.EQ, Placement.GPU_OFFLOAD);
+        assert_cmpint (place (c, "wan-2.2-ti2v-5b", hw), CompareOperator.EQ, Placement.GPU_OFFLOAD);
+        assert_cmpint (place (c, "devstral-small-2", hw), CompareOperator.EQ, Placement.GPU_OFFLOAD);
     });
 
     Test.add_func ("/fit/debugging-tiers", () => {
         // The model Feedback would offer: the highest debug_rank that is given on this PC and can run there
-        assert (best_debugger (4, 16) == "");
-        assert (best_debugger (8, 16) == "qwen3.5-9b");
-        assert (best_debugger (12, 32) == "gemma-4-12b");
-        assert (best_debugger (16, 32) == "gemma-4-12b");
-        assert (best_debugger (16, 64) == "qwen4-35b-a3b");
-        assert (best_debugger (24, 64) == "qwen3.8-27b");
-        assert (best_debugger (0, 64) == "");
+        assert_cmpstr (best_debugger (4, 16), CompareOperator.EQ, "");
+        assert_cmpstr (best_debugger (8, 16), CompareOperator.EQ, "qwen3.5-9b");
+        assert_cmpstr (best_debugger (12, 32), CompareOperator.EQ, "gemma-4-12b");
+        assert_cmpstr (best_debugger (16, 32), CompareOperator.EQ, "gemma-4-12b");
+        assert_cmpstr (best_debugger (16, 64), CompareOperator.EQ, "qwen4-35b-a3b");
+        assert_cmpstr (best_debugger (24, 64), CompareOperator.EQ, "qwen3.8-27b");
+        assert_cmpstr (best_debugger (0, 64), CompareOperator.EQ, "");
     });
 
     Test.add_func ("/fit/layers", () => {
         // A GPU placement never asks for every layer: the desktop holds some of the card's memory
-        assert (Fit.gpu_layers (Placement.GPU, true) == "auto");
-        assert (Fit.gpu_layers (Placement.GPU_OFFLOAD, false) == "auto");
-        assert (Fit.gpu_layers (Placement.CPU, false) == "0");
-        assert (Fit.gpu_layers (Placement.NPU, false) == "0");
+        assert_cmpstr (Fit.gpu_layers (Placement.GPU, true), CompareOperator.EQ, "auto");
+        assert_cmpstr (Fit.gpu_layers (Placement.GPU_OFFLOAD, false), CompareOperator.EQ, "auto");
+        assert_cmpstr (Fit.gpu_layers (Placement.CPU, false), CompareOperator.EQ, "0");
+        assert_cmpstr (Fit.gpu_layers (Placement.NPU, false), CompareOperator.EQ, "0");
     });
 
     Test.add_func ("/fit/battery", () => {
         var hw = laptop ();
         hw.power = PowerSource.BATTERY;
         // With the GPU switched off for battery, models that can run on the CPU do, the rest do not run.
-        assert (place (c, "qwen3-8b", hw) == Placement.CPU);
-        assert (place (c, "ace-step-1.5-turbo", hw) == Placement.CPU);
-        assert (place (c, "flux2-klein-4b", hw) == Placement.NONE);
-        assert (place (c, "flux2-klein-4b", hw, true) == Placement.GPU_OFFLOAD);
+        assert_cmpint (place (c, "qwen3-8b", hw), CompareOperator.EQ, Placement.CPU);
+        assert_cmpint (place (c, "ace-step-1.5-turbo", hw), CompareOperator.EQ, Placement.CPU);
+        assert_cmpint (place (c, "flux2-klein-4b", hw), CompareOperator.EQ, Placement.NONE);
+        assert_cmpint (place (c, "flux2-klein-4b", hw, true), CompareOperator.EQ, Placement.GPU_OFFLOAD);
         // The default is to use the GPU on battery
-        assert (Fit.check (c.find ("qwen3-8b"), hw, c).placement == Placement.GPU);
+        assert_cmpint (Fit.check (c.find ("qwen3-8b"), hw, c).placement, CompareOperator.EQ, Placement.GPU);
     });
 
     Test.add_func ("/fit/suggestion", () => {
         var hw = new Hardware ();
         hw.ram_bytes = (uint64) (8 * GIB);
         var r = Fit.check (c.find ("devstral-small-2"), hw, c);
-        assert (r.placement == Placement.NONE);
+        assert_cmpint (r.placement, CompareOperator.EQ, Placement.NONE);
         // qwen3-8b needs 8 GiB of RAM on the CPU, which this PC has.
-        assert (r.suggestion == "qwen3-8b");
+        assert_cmpstr (r.suggestion, CompareOperator.EQ, "qwen3-8b");
         var none = Fit.check (c.find ("z-image-turbo"), hw, c);
-        assert (none.placement == Placement.NONE);
-        assert (none.suggestion == null);
+        assert_cmpint (none.placement, CompareOperator.EQ, Placement.NONE);
+        assert_null (none.suggestion);
     });
 
     Test.add_func ("/api/routes", () => {
         var api = new Api (desktop (), c, new Store ("/nonexistent"));
         string body;
-        assert (api.handle ("GET", "/v1/models", out body) == 200);
-        assert (api.handle ("GET", "/oculus/v1/catalog", out body) == 200);
-        assert (body.contains ("\"placement\":\"gpu\""));
+        assert_cmpuint (api.handle ("GET", "/v1/models", out body), CompareOperator.EQ, 200);
+        assert_cmpuint (api.handle ("GET", "/oculus/v1/catalog", out body), CompareOperator.EQ, 200);
+        assert_true (body.contains ("\"placement\":\"gpu\""));
         // A completion model tells clients its fill-in-the-middle tokens
-        assert (body.contains ("\"fim\":{\"prefix\":\"<|fim_prefix|>\",\"suffix\":\"<|fim_suffix|>\",\"middle\":\"<|fim_middle|>\"}"));
+        assert_true (body.contains ("\"fim\":{\"prefix\":\"<|fim_prefix|>\",\"suffix\":\"<|fim_suffix|>\",\"middle\":\"<|fim_middle|>\"}"));
         // The 4B model for the NPU is marked small; the others say so too, as false
-        assert (body.contains ("\"id\":\"qwen3-4b-npu\"") && body.contains ("\"small\":true"));
-        assert (body.contains ("\"small\":false"));
+        assert_true (body.contains ("\"id\":\"qwen3-4b-npu\""));
+        assert_true (body.contains ("\"small\":true"));
+        assert_true (body.contains ("\"small\":false"));
         // Tool support: the NPU helper answers in text only, the llama.cpp chat models can call tools
-        assert (c.find ("qwen3-4b-npu").tools == false);
-        assert (c.find ("qwen3-8b").tools == true);
-        assert (body.contains ("\"tools\":true") && body.contains ("\"tools\":false"));
-        assert (api.handle ("POST", "/v1/chat/completions", out body) == 501);
-        assert (api.handle ("GET", "/nope", out body) == 404);
+        assert_false (c.find ("qwen3-4b-npu").tools);
+        assert_true (c.find ("qwen3-8b").tools);
+        assert_true (body.contains ("\"tools\":true"));
+        assert_true (body.contains ("\"tools\":false"));
+        assert_cmpuint (api.handle ("POST", "/v1/chat/completions", out body), CompareOperator.EQ, 501);
+        assert_cmpuint (api.handle ("GET", "/nope", out body), CompareOperator.EQ, 404);
     });
 
     Test.add_func ("/api/model-list", () => {
@@ -147,17 +149,22 @@ int main (string[] args) {
         }
         string body;
         var api = new Api (desktop (), c, new Store (root));
-        assert (api.handle ("GET", "/oculus/v1/models", out body) == 200);
+        assert_cmpuint (api.handle ("GET", "/oculus/v1/models", out body), CompareOperator.EQ, 200);
         var list = Json.from_string (body).get_object ().get_array_member ("models");
-        assert (list.get_length () == 3);
+        assert_cmpuint (list.get_length (), CompareOperator.EQ, 3);
         var by_id = new HashTable<string, Json.Object> (str_hash, str_equal);
         foreach (var n in list.get_elements ()) by_id[n.get_object ().get_string_member ("id")] = n.get_object ();
         var eight = by_id["qwen3-8b"];
-        assert (eight.get_string_member ("provider") == "oculus" && eight.get_string_member ("where") == "local");
-        assert (eight.get_string_member ("device") == "gpu" && eight.get_boolean_member ("tools") && !eight.get_boolean_member ("small"));
+        assert_cmpstr (eight.get_string_member ("provider"), CompareOperator.EQ, "oculus");
+        assert_cmpstr (eight.get_string_member ("where"), CompareOperator.EQ, "local");
+        assert_cmpstr (eight.get_string_member ("device"), CompareOperator.EQ, "gpu");
+        assert_true (eight.get_boolean_member ("tools"));
+        assert_false (eight.get_boolean_member ("small"));
         var four = by_id["qwen3-4b-npu"];
-        assert (four.get_string_member ("device") == "npu" && four.get_boolean_member ("small") && !four.get_boolean_member ("tools"));
-        assert (!by_id["ace-step-1.5-turbo"].get_boolean_member ("tools"));
+        assert_cmpstr (four.get_string_member ("device"), CompareOperator.EQ, "npu");
+        assert_true (four.get_boolean_member ("small"));
+        assert_false (four.get_boolean_member ("tools"));
+        assert_false (by_id["ace-step-1.5-turbo"].get_boolean_member ("tools"));
         Store.remove_tree (root);
     });
 
