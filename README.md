@@ -3,6 +3,7 @@
 The local model service for Oculus Desktop (see ADR 0041 in the docs). `oculus-modelsd` is a per-user daemon, written
 in Vala, that listens on `$XDG_RUNTIME_DIR/oculus-models/api.sock` (mode 0600) and serves HTTP over that socket. A
 Flatpak reaches it only with `--filesystem=xdg-run/oculus-models`.
+Flatpak leaves out a folder that does not exist when the app starts, so a user tmpfiles.d entry makes it at login.
 
 ## What works now
 - Hardware probe: RAM, NVIDIA and AMD GPU memory, Intel NPU (`/dev/accel`), and power source (sysfs; override with
