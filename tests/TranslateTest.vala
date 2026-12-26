@@ -16,8 +16,6 @@ Json.Node parse (string text) throws Error {
     return p.get_root ().copy ();
 }
 
-int failures = 0;
-
 void expect (string dir, string name, string suffix, string actual, bool lines) {
     var path = Path.build_filename (dir, name + suffix);
     if (Environment.get_variable ("GOLDEN_UPDATE") != null) {
@@ -33,20 +31,53 @@ void expect (string dir, string name, string suffix, string actual, bool lines) 
         } else {
             same = parse (text).equal (parse (actual));
         }
-        if (same) {
-            print ("ok   %s%s\n", name, suffix);
-        } else {
-            failures++;
-            print ("FAIL %s%s\n--- expected\n%s\n--- got\n%s\n", name, suffix, text, actual);
+        if (!same) {
+            Test.message ("%s%s\n--- expected\n%s\n--- got\n%s", name, suffix, text, actual);
+            Test.fail ();
         }
     } catch (Error e) {
-        failures++;
-        print ("FAIL %s%s: %s\n", name, suffix, e.message);
+        error ("%s%s: %s", name, suffix, e.message);
     }
 }
 
+// One golden input, checked against what the adapter makes of it
+void check_golden (string dir, string file) {
+    try {
+        string text;
+        FileUtils.get_contents (Path.build_filename (dir, file), out text);
+        if (file.has_suffix (".request.json")) {
+            var name = file.replace (".request.json", "");
+            var req = parse (text).get_object ();
+            var node = new Json.Node.alloc ();
+            node.init_object (AnthropicProvider.translate_request (req, "claude-test"));
+            expect (dir, name, ".anthropic.json", dump (node), false);
+        } else if (file.has_suffix (".response.json")) {
+            var name = file.replace (".response.json", "");
+            expect (dir, name, ".openai.json", dump (new AnthropicProvider ().translate_response (parse (text), 1700000000)), false);
+        } else {
+            var name = file.replace (".sse", "");
+            var tr = new AnthropicStream ("claude-test", 1700000000);
+            var sb = new StringBuilder ();
+            foreach (var line in text.split ("\n")) {
+                if (!line.has_prefix ("data:")) continue;
+                foreach (var piece in tr.feed (line.substring (5).strip ())) sb.append (piece);
+            }
+            expect (dir, name, ".chunks.txt", sb.str, true);
+        }
+    } catch (Error e) {
+        error ("%s: %s", file, e.message);
+    }
+}
+
+// A function of its own, so that each case keeps its own file name
+void add_golden (string dir, string file) {
+    Test.add_data_func ("/anthropic/" + file, () => check_golden (dir, file));
+}
+
 int main (string[] args) {
+    Test.init (ref args);
     var dir = args[1];
+    var found = 0;
     try {
         var d = Dir.open (dir);
         string? f;
@@ -54,31 +85,14 @@ int main (string[] args) {
         while ((f = d.read_name ()) != null) names += f;
         qsort_with_data<string> (names, sizeof (string), (a, b) => strcmp (a, b));
         foreach (var file in names) {
-            string text;
-            FileUtils.get_contents (Path.build_filename (dir, file), out text);
-            if (file.has_suffix (".request.json")) {
-                var name = file.replace (".request.json", "");
-                var req = parse (text).get_object ();
-                var node = new Json.Node.alloc ();
-                node.init_object (AnthropicProvider.translate_request (req, "claude-test"));
-                expect (dir, name, ".anthropic.json", dump (node), false);
-            } else if (file.has_suffix (".response.json")) {
-                var name = file.replace (".response.json", "");
-                expect (dir, name, ".openai.json", dump (new AnthropicProvider ().translate_response (parse (text), 1700000000)), false);
-            } else if (file.has_suffix (".sse")) {
-                var name = file.replace (".sse", "");
-                var tr = new AnthropicStream ("claude-test", 1700000000);
-                var sb = new StringBuilder ();
-                foreach (var line in text.split ("\n")) {
-                    if (!line.has_prefix ("data:")) continue;
-                    foreach (var piece in tr.feed (line.substring (5).strip ())) sb.append (piece);
-                }
-                expect (dir, name, ".chunks.txt", sb.str, true);
+            if (file.has_suffix (".request.json") || file.has_suffix (".response.json") || file.has_suffix (".sse")) {
+                add_golden (dir, file);
+                found++;
             }
         }
-    } catch (Error e) {
-        stderr.printf ("%s\n", e.message);
-        return 1;
+    } catch (FileError e) {
+        error (e.message);
     }
-    return failures == 0 ? 0 : 1;
+    assert_cmpint (found, CompareOperator.GT, 0);
+    return Test.run ();
 }
